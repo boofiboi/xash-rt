@@ -9,6 +9,9 @@
 <br>
 ![C++](https://img.shields.io/badge/Language-C%2B%2B-00599C?logo=cplusplus&logoColor=white&style=for-the-badge)
 [![Renderer](https://img.shields.io/badge/Renderer-RayTracedGL1-2E3440?logo=github&logoColor=white&style=for-the-badge)](https://github.com/boofiboi/RayTracedGL1)
+<br>
+[![Casual Maintenance Intended](https://casuallymaintained.tech/badge.svg)](https://casuallymaintained.tech/)
+
 </div>
 
 Xash-RT Improved is a heavily modified fork of [xash-rt](https://github.com/sultim-t/xash-rt) (originally forked from [xash3d-fwgs](https://github.com/FWGS/xash3d-fwgs)). It modifies the OpenGL renderer to integrate a [custom path-traced renderer](https://github.com/boofiboi/RayTracedGL1), bringing modern graphics and upscaling technologies to the GoldSrc engine.
