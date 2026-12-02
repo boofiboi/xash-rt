@@ -1780,6 +1780,7 @@ void R_EndFrame( void )
 			.denoiserMode          = ( rt_cvars.rt_denoiser && RT_CVAR_TO_INT32( rt_denoiser ) == 1 )
                                 ? RG_DENOISER_MODE_RELAX
                                 : RG_DENOISER_MODE_REBLUR,
+			.directionalLightIntensityMult = RT_CVAR_TO_FLOAT( rt_sun_scale ),
 		};
 
 		RgDrawFrameTonemappingParams tnmp_params = {

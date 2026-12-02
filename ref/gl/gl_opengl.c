@@ -1361,10 +1361,11 @@ static void GL_InitCommands( void )
 
 	CVAR_DEF_T( rt_sun,						"7000",	"sun intensity")
 	CVAR_DEF_T( rt_sun_diameter,			"0.5",	"sun angular diameter in degrees")
+	CVAR_DEF_T( rt_sun_scale,				"1",	"directional sun intensity multiplier" )
 
 	CVAR_DEF_T( rt_flsh,					"800",	"flashlight intensity")
     CVAR_DEF_T( rt_flsh_radius,				"0.02",	"flashlight source disk radius in meters")
-	CVAR_DEF_T( rt_flsh_angle,				"20",	"flashlight width in degrees")
+	CVAR_DEF_T( rt_flsh_angle,				"20",	"flashlight half-angle in degrees")
 	CVAR_DEF_T( rt_flsh_r,					"-0.2",	"flashlight position offset - right")
 	CVAR_DEF_T( rt_flsh_u,					"-0.3",	"flashlight position offset - up")
 	CVAR_DEF_T( _rt_flsh_key,				"-1",	"internal variable; d-light key of the player's flashlight")
@@ -2604,7 +2605,6 @@ static int Q_clamp_wassert( int x, int xmin, int xmax )
 
 static uint32_t hashStudioPrimitive( int bodypart, int submodel, int mesh, int weaponmodel, int glendIndex )
 {
-	// must be compact
 	const uint32_t BODYPART_BITS = 5;
 	const uint32_t SUBMODEL_BITS = 5;
 	const uint32_t MESH_BITS     = 8;
@@ -2612,19 +2612,16 @@ static uint32_t hashStudioPrimitive( int bodypart, int submodel, int mesh, int w
 	const uint32_t GLEND_BITS    = 32 - BODYPART_BITS - SUBMODEL_BITS - MESH_BITS - WEAPON_BITS;
 	assert( BODYPART_BITS + SUBMODEL_BITS + MESH_BITS + WEAPON_BITS + GLEND_BITS == 32 );
 
-	// must be same as engine limitations
-	assert( ( 1 << BODYPART_BITS ) == MAXSTUDIOBODYPARTS ); // body parts per submodel
-	assert( ( 1 << SUBMODEL_BITS ) == MAXSTUDIOMODELS );    // sub-models per model
-	assert( ( 1 << MESH_BITS ) == MAXSTUDIOMESHES );        // max textures per model
+	assert( ( 1 << BODYPART_BITS ) == MAXSTUDIOBODYPARTS );
+	assert( ( 1 << SUBMODEL_BITS ) == MAXSTUDIOMODELS );
+	assert( ( 1 << MESH_BITS ) == MAXSTUDIOMESHES );
 
-	// must be within bounds
 	bodypart    = Q_clamp_wassert( bodypart, 0, ( 1 << BODYPART_BITS ) - 1 );
 	submodel    = Q_clamp_wassert( submodel, 0, ( 1 << SUBMODEL_BITS ) - 1 );
 	mesh        = Q_clamp_wassert( mesh, 0, ( 1 << MESH_BITS ) - 1 );
 	weaponmodel = Q_clamp_wassert( !!weaponmodel, 0, ( 1 << WEAPON_BITS ) - 1 );
 	glendIndex  = Q_clamp_wassert( glendIndex, 0, ( 1 << GLEND_BITS ) - 1 );
 
-	// combine
 	return ( uint32_t )glendIndex << ( BODYPART_BITS + SUBMODEL_BITS + MESH_BITS + WEAPON_BITS ) |
 		   ( uint32_t )weaponmodel << ( BODYPART_BITS + SUBMODEL_BITS + MESH_BITS ) |
 		   ( uint32_t )mesh << ( BODYPART_BITS + SUBMODEL_BITS ) |

@@ -266,7 +266,10 @@ void RT_ParseStaticLightEntities()
 
                 if( has & LT_HAS_ALLANGLES )
                 {
-                    pitch = -light.allangles[ 0 ];
+                    if( fabsf( light.allangles[ 0 ] ) > 1e-3f )
+                    {
+                        pitch = -light.allangles[ 0 ];
+                    }
                     angle = light.allangles[ 1 ];
                 }
 
@@ -287,14 +290,20 @@ void RT_ParseStaticLightEntities()
                     pitch = light.pitch;
                 }
 
+                pitch = fmodf( pitch, 360.0f );
+                if( pitch > 180.0f )
+                {
+                    pitch -= 360.0f;
+                }
+                else if( pitch < -180.0f )
+                {
+                    pitch += 360.0f;
+                }
                 if( pitch > 0.0f )
                 {
                     pitch = -pitch;
                 }
-                if( pitch > -5.0f )
-                {
-                    pitch = -5.0f;
-                }
+                pitch = bound( -90.0f, pitch, -5.0f );
 
                 if( has_info )
                 {
@@ -702,16 +711,21 @@ void RT_UploadAllLights( void )
                 }
                 else
                 {
+                    float flsh_outer = DEG2RAD( RT_CVAR_TO_FLOAT( rt_flsh_angle ) );
+                    float flsh_r     = powf( 255.0f / 255.0f, 2.2f );
+                    float flsh_g     = powf( 248.0f / 255.0f, 2.2f );
+                    float flsh_b     = powf( 238.0f / 255.0f, 2.2f );
+
                     RgSpotLightUploadInfo info = {
                         .uniqueID     = RT_IDBASE_FLASHLIGHT + i,
                         .isExportable = false,
-                        .color        = rgUtilPackColorByte4D( 220, 243, 255, 255 ),
+                        .color        = rgUtilPackColorFloat4D( flsh_r, flsh_g, flsh_b, 1.0f ),
                         .intensity    = RT_CVAR_TO_FLOAT( rt_flsh ),
                         .position     = RT_VEC3( pos ),
                         .direction    = RT_VEC3( RI.vforward ),
                         .radius       = METRIC_TO_QUAKEUNIT( RT_CVAR_TO_FLOAT( rt_flsh_radius ) ),
-                        .angleOuter   = DEG2RAD( RT_CVAR_TO_FLOAT( rt_flsh_angle ) ),
-                        .angleInner   = 0,
+                        .angleOuter   = flsh_outer,
+                        .angleInner   = flsh_outer * 0.25f,
                     };
 
                     RgResult r = rgUploadSpotLight( rg_instance, &info );

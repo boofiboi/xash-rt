@@ -11,14 +11,14 @@ Tasks for **Xash-RT Improved** and **RayTracedGL1**, ordered roughly by priority
   * [x] ReSTIR GI
   * [x] Quasi-Monte Carlo (QMC) sampling
   * [ ] Linearly Transformed Cosines (LTC) for Half-Life 1 beam particles
-* [ ] **Reduce Excessive Surface Light Bounce:** Fix default material light-bounce behavior where surfaces reflect far too much light.
+* [x] **Reduce Excessive Surface Light Bounce:** Fix default material light-bounce behavior where surfaces reflect far too much light.
   * **Automated PBR Estimation:** Generate roughness/normal maps automatically (e.g., via OpenCV script, GIMP, Laigter, or OpenBump). *(Note: Batch-baking BC7-compressed `.ktx2` files across all mods is slow—~20 minutes per 100 textures).*
   * **`texture.json` Overrides:** Introduce material presets (e.g., `Roughness`, `Concrete`) to govern light interaction without altering base albedo textures.
-* [ ] **Quake/VRAD Polygon Light Estimation:** Find a reliable method to infer light sources from compiled BSP VRAD data (since BSP files strip original light entities) to automate gLTF scene generation for unmapped levels.
+* [x] **Quake/VRAD Polygon Light Estimation:** Find a reliable method to infer light sources from compiled BSP VRAD data (since BSP files strip original light entities) to automate gLTF scene generation for unmapped levels.
 
 ### Engine, Tooling & Scene Overhauls
 * [ ] **Campaign Scene Rework:** Update base Half-Life 1 campaign scenes to take full advantage of the new renderer features.
-* [ ] **RTGL1 Devmode Toggle / Build Target:** Replace the current devmode toggle with a proper cvar, launch argument, or separate non-dev build target to strip dev overhead and recover FPS.
+* [x] **RTGL1 Devmode Toggle / Build Target:** Replace the current devmode toggle with a proper cvar, launch argument, or separate non-dev build target to strip dev overhead and recover FPS.
 * [ ] **Installation Manager & Launcher:** Build a lightweight .NET or Electron launcher to handle installation, updates, and compatibility notes.
 * [ ] **Release Automation:** Create a one-click CI workflow that packages all required release files and generates user-friendly changelogs from recent commits.
 

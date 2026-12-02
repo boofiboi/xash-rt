@@ -969,6 +969,7 @@ typedef struct rt_cvars_t
 
 		rt_sun,
 		rt_sun_diameter,
+		rt_sun_scale,
 
 		rt_flsh,
 		rt_flsh_radius,

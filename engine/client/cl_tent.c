@@ -23,6 +23,8 @@ GNU General Public License for more details.
 #include "studio.h"
 #include "wadfile.h"	// acess decal size
 #include "sound.h"
+#include <float.h>
+#include <math.h>
 
 /*
 ==============================================================
@@ -2714,9 +2716,14 @@ static void CL_UpdateFlashlight( cl_entity_t *ent )
 #if !XASH_RAYTRACING
 	dl->die = cl.time + 0.01f; // die on next frame
 #else
-	// decreased to 0.0001 - otherwise, there's very bright 1 frame flash in RT renderer
-	// (IsPlayerFlashlight fails and this flashlight is interpreted as a point light)
-	dl->die = ( float )cl.time + 0.0001f; // die on next frame
+	{
+		float die_time = ( float )cl.time + 0.0001f;
+		if( ( double )die_time <= cl.time )
+		{
+			die_time = nextafterf( ( float )cl.time, FLT_MAX );
+		}
+		dl->die = die_time;
+	}
 #endif
 	dl->radius = 80;
 
