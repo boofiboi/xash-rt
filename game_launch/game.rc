@@ -15,14 +15,14 @@
 
 #define VER_COMPANYNAME_STR	"Flying With Gauss"
 #define VER_LEGALCOPYRIGHT_STR	"Flying With Gauss"
-#define VER_PRODUCTNAME_STR	"Xash3D Launcher"
+#define VER_PRODUCTNAME_STR	"Counter-Strike 1.6 RT Launcher"
 
 #define VER_ANSICP
 
-#define VER_FILEDESCRIPTION_STR		"Xash3D FWGS Launcher"
-#define VER_ORIGINALFILENAME_STR	"xash.exe"
-#define VER_INTERNALNAME_STR		"xash"
+#define VER_FILEDESCRIPTION_STR		"Counter-Strike 1.6 RT Launcher"
+#define VER_ORIGINALFILENAME_STR	"cstrike.exe"
+#define VER_INTERNALNAME_STR		"cstrike"
 
 #include <common.ver>
 
-IDI_ICON1	ICON    DISCARDABLE		"icon-xash-material.ico"
+IDI_ICON1	ICON    DISCARDABLE		"icon-cstrike.ico"

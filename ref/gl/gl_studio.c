@@ -1612,12 +1612,102 @@ R_StudioDrawNormalMesh
 generic path
 ===============
 */
+#if XASH_RAYTRACING
+static void R_StudioEmitMeshVertex( const short *v, vec3_t *pstudionorms, float s, float t, float scale, int meshType )
+{
+	if( meshType == 0 )
+	{
+		R_StudioSetColorBegin( (short *)v, pstudionorms );
+		pglNormal3fv( g_studio.norms[ v[1] ] );
+		pglTexCoord2f( v[2] * s, v[3] * t );
+		pglVertex3fv( g_studio.verts[v[0]] );
+	}
+	else if( meshType == 1 )
+	{
+		R_StudioSetColorBegin( (short *)v, pstudionorms );
+		pglTexCoord2f( HalfToFloat( v[2] ), HalfToFloat( v[3] ));
+		pglNormal3fv( g_studio.norms[ v[1] ] );
+		pglVertex3fv( g_studio.verts[v[0]] );
+	}
+	else
+	{
+		if( scale > 0.0f )
+		{
+			color24 *clr = &RI.currententity->curstate.rendercolor;
+			int idx = g_studio.normaltable[v[0]];
+			float *av = g_studio.verts[v[0]];
+			float *lv = g_studio.norms[v[0]];
+			vec3_t vert;
+			VectorMA( av, scale, lv, vert );
+			pglNormal3fv( g_studio.norms[ v[0] ] );
+			pglColor4ub( clr->r, clr->g, clr->b, 255 );
+			pglTexCoord2f( g_studio.chrome[idx][0] * s, g_studio.chrome[idx][1] * t );
+			pglVertex3fv( vert );
+		}
+		else
+		{
+			int idx = v[1];
+			R_StudioSetColorBegin( (short *)v, pstudionorms );
+			pglNormal3fv( g_studio.norms[ v[1] ] );
+			pglTexCoord2f( g_studio.chrome[idx][0] * s, g_studio.chrome[idx][1] * t );
+			pglVertex3fv( g_studio.verts[v[0]] );
+		}
+	}
+}
+
+static void R_StudioDrawFlippedMesh( int i, short *ptricmds, vec3_t *pstudionorms, float s, float t, float scale, int meshType )
+{
+	if( i < 0 )
+	{
+		int count = -i;
+		pglBegin( GL_TRIANGLE_FAN );
+		R_StudioEmitMeshVertex( ptricmds, pstudionorms, s, t, scale, meshType );
+		for( int k = count - 1; k >= 1; k-- )
+			R_StudioEmitMeshVertex( ptricmds + k * 4, pstudionorms, s, t, scale, meshType );
+		pglEnd();
+	}
+	else
+	{
+		int count = i;
+		pglBegin( GL_TRIANGLES );
+		for( int k = 0; k < count - 2; k++ )
+		{
+			const short *v0 = ptricmds + k * 4;
+			const short *v1 = ptricmds + ( k + 1 ) * 4;
+			const short *v2 = ptricmds + ( k + 2 ) * 4;
+			R_StudioEmitMeshVertex( v0, pstudionorms, s, t, scale, meshType );
+			if( k & 1 )
+			{
+				R_StudioEmitMeshVertex( v1, pstudionorms, s, t, scale, meshType );
+				R_StudioEmitMeshVertex( v2, pstudionorms, s, t, scale, meshType );
+			}
+			else
+			{
+				R_StudioEmitMeshVertex( v2, pstudionorms, s, t, scale, meshType );
+				R_StudioEmitMeshVertex( v1, pstudionorms, s, t, scale, meshType );
+			}
+		}
+		pglEnd();
+	}
+}
+#endif
+
 static void R_StudioDrawNormalMesh( short *ptricmds, vec3_t *pstudionorms, float s, float t )
 {
 	int	i;
 
 	while(( i = *( ptricmds++ )))
 	{
+#if XASH_RAYTRACING
+		if( tr.fFlipViewModel )
+		{
+			int count = abs( i );
+			R_StudioDrawFlippedMesh( i, ptricmds, pstudionorms, s, t, 0.0f, 0 );
+			ptricmds += count * 4;
+			rt_state.curStudioGlend++;
+			continue;
+		}
+#endif
 		if( i < 0 )
 		{
 			pglBegin( GL_TRIANGLE_FAN );
@@ -1656,6 +1746,16 @@ static void R_StudioDrawFloatMesh( short *ptricmds, vec3_t *pstudionorms )
 
 	while(( i = *( ptricmds++ )))
 	{
+#if XASH_RAYTRACING
+		if( tr.fFlipViewModel )
+		{
+			int count = abs( i );
+			R_StudioDrawFlippedMesh( i, ptricmds, pstudionorms, 0.0f, 0.0f, 0.0f, 1 );
+			ptricmds += count * 4;
+			rt_state.curStudioGlend++;
+			continue;
+		}
+#endif
 		if( i < 0 )
 		{
 			pglBegin( GL_TRIANGLE_FAN );
@@ -1695,6 +1795,16 @@ static void R_StudioDrawChromeMesh( short *ptricmds, vec3_t *pstudionorms, float
 
 	while(( i = *( ptricmds++ )))
 	{
+#if XASH_RAYTRACING
+		if( tr.fFlipViewModel )
+		{
+			int count = abs( i );
+			R_StudioDrawFlippedMesh( i, ptricmds, pstudionorms, s, t, scale, 2 );
+			ptricmds += count * 4;
+			rt_state.curStudioGlend++;
+			continue;
+		}
+#endif
 		if( i < 0 )
 		{
 			pglBegin( GL_TRIANGLE_FAN );
@@ -2115,6 +2225,9 @@ static void R_StudioDrawPoints( void )
 	// backface culling through TriAPI call
 	//
 	// see https://github.com/FWGS/xash3d-fwgs/issues/2517
+#if XASH_RAYTRACING
+	tr.fFlipViewModel = R_AllowFlipViewModel( RI.currententity );
+#endif
 	if( glState.faceCull != GL_NONE )
 	{
 		if( R_AllowFlipViewModel( RI.currententity ))
@@ -2170,6 +2283,7 @@ static void R_StudioDrawPoints( void )
 		rt_state.curStudioBodyPart = ( int )((( byte* )m_pBodyPart - bodypartbase ) / sizeof( mstudiobodyparts_t ));
 		rt_state.curStudioSubmodel = ( int )((( byte* )m_pSubModel - modelbase ) / sizeof( mstudiomodel_t ));
 		rt_state.curStudioMesh     = j;
+		rt_state.curStudioGlowShell = FBitSet( g_nForceFaceFlags, STUDIO_NF_CHROME ) ? 1 : 0;
 		rt_state.curStudioGlend    = 0;
 #endif
 
@@ -2179,6 +2293,7 @@ static void R_StudioDrawPoints( void )
 		rt_state.curStudioBodyPart = -1;
 		rt_state.curStudioSubmodel = -1;
 		rt_state.curStudioMesh     = -1;
+		rt_state.curStudioGlowShell = 0;
 		rt_state.curStudioGlend    = -1;
 #endif
 
@@ -2752,6 +2867,12 @@ pfnStudioSetHeader
 */
 static void R_StudioSetHeader( studiohdr_t *pheader )
 {
+#if XASH_RAYTRACING
+	if( RI.currententity && RI.currententity->player && m_pStudioHeader && pheader && pheader != m_pStudioHeader )
+		rt_state.curStudioWeaponModel = 1;
+	else
+		rt_state.curStudioWeaponModel = 0;
+#endif
 	m_pStudioHeader = pheader;
 	m_fDoRemap = false;
 }
@@ -3447,11 +3568,11 @@ R_StudioDrawModelInternal
 */
 static void R_StudioDrawModelInternal( cl_entity_t *e, int flags )
 {
-#if !XASH_RAYTRACING
-	if( !FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
-#else
-	if( 1 )
+#if XASH_RAYTRACING
+	m_pStudioHeader = NULL;
+	rt_state.curStudioWeaponModel = 0;
 #endif
+	if( !FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
 	{
 		if( e->player )
 			R_StudioDrawPlayer( flags, &e->curstate );
@@ -3465,11 +3586,13 @@ static void R_StudioDrawModelInternal( cl_entity_t *e, int flags )
 	}
 	else
 	{
-		// select the properly method
 		if( e->player )
 			pStudioDraw->StudioDrawPlayer( flags, R_StudioGetPlayerState( e->index - 1 ));
 		else pStudioDraw->StudioDrawModel( flags );
 	}
+#if XASH_RAYTRACING
+	rt_state.curStudioWeaponModel = 0;
+#endif
 }
 
 static cl_entity_t *R_FindParentEntity( cl_entity_t *e, cl_entity_t **entities, uint num_entities )

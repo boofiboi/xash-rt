@@ -1361,6 +1361,7 @@ static void GL_InitCommands( void )
 
 	CVAR_DEF_T( rt_sun,						"7000",	"sun intensity")
 	CVAR_DEF_T( rt_sun_diameter,			"0.5",	"sun angular diameter in degrees")
+	CVAR_DEF_T( rt_sun_scale,				"1",	"directional sun intensity multiplier" )
 
 	CVAR_DEF_T( rt_flsh,					"800",	"flashlight intensity")
     CVAR_DEF_T( rt_flsh_radius,				"0.02",	"flashlight source disk radius in meters")
@@ -2602,30 +2603,29 @@ static int Q_clamp_wassert( int x, int xmin, int xmax )
 	return x;
 }
 
-static uint32_t hashStudioPrimitive( int bodypart, int submodel, int mesh, int weaponmodel, int glendIndex )
+static uint32_t hashStudioPrimitive( int bodypart, int submodel, int mesh, int weaponmodel, int glowshell, int glendIndex )
 {
-	// must be compact
 	const uint32_t BODYPART_BITS = 5;
 	const uint32_t SUBMODEL_BITS = 5;
 	const uint32_t MESH_BITS     = 8;
 	const uint32_t WEAPON_BITS   = 1;
-	const uint32_t GLEND_BITS    = 32 - BODYPART_BITS - SUBMODEL_BITS - MESH_BITS - WEAPON_BITS;
-	assert( BODYPART_BITS + SUBMODEL_BITS + MESH_BITS + WEAPON_BITS + GLEND_BITS == 32 );
+	const uint32_t SHELL_BITS    = 1;
+	const uint32_t GLEND_BITS    = 32 - BODYPART_BITS - SUBMODEL_BITS - MESH_BITS - WEAPON_BITS - SHELL_BITS;
+	assert( BODYPART_BITS + SUBMODEL_BITS + MESH_BITS + WEAPON_BITS + SHELL_BITS + GLEND_BITS == 32 );
 
-	// must be same as engine limitations
-	assert( ( 1 << BODYPART_BITS ) == MAXSTUDIOBODYPARTS ); // body parts per submodel
-	assert( ( 1 << SUBMODEL_BITS ) == MAXSTUDIOMODELS );    // sub-models per model
-	assert( ( 1 << MESH_BITS ) == MAXSTUDIOMESHES );        // max textures per model
+	assert( ( 1 << BODYPART_BITS ) == MAXSTUDIOBODYPARTS );
+	assert( ( 1 << SUBMODEL_BITS ) == MAXSTUDIOMODELS );
+	assert( ( 1 << MESH_BITS ) == MAXSTUDIOMESHES );
 
-	// must be within bounds
 	bodypart    = Q_clamp_wassert( bodypart, 0, ( 1 << BODYPART_BITS ) - 1 );
 	submodel    = Q_clamp_wassert( submodel, 0, ( 1 << SUBMODEL_BITS ) - 1 );
 	mesh        = Q_clamp_wassert( mesh, 0, ( 1 << MESH_BITS ) - 1 );
 	weaponmodel = Q_clamp_wassert( !!weaponmodel, 0, ( 1 << WEAPON_BITS ) - 1 );
+	glowshell   = Q_clamp_wassert( !!glowshell, 0, ( 1 << SHELL_BITS ) - 1 );
 	glendIndex  = Q_clamp_wassert( glendIndex, 0, ( 1 << GLEND_BITS ) - 1 );
 
-	// combine
-	return ( uint32_t )glendIndex << ( BODYPART_BITS + SUBMODEL_BITS + MESH_BITS + WEAPON_BITS ) |
+	return ( uint32_t )glendIndex << ( BODYPART_BITS + SUBMODEL_BITS + MESH_BITS + WEAPON_BITS + SHELL_BITS ) |
+		   ( uint32_t )glowshell << ( BODYPART_BITS + SUBMODEL_BITS + MESH_BITS + WEAPON_BITS ) |
 		   ( uint32_t )weaponmodel << ( BODYPART_BITS + SUBMODEL_BITS + MESH_BITS ) |
 		   ( uint32_t )mesh << ( BODYPART_BITS + SUBMODEL_BITS ) |
 		   ( uint32_t )submodel << ( BODYPART_BITS ) |
@@ -3009,6 +3009,7 @@ static void TryBeginBatch( RgUtilImScratchTopology glbegin_topology )
 														 rt_state.curStudioSubmodel,
 														 rt_state.curStudioMesh,
 														 rt_state.curStudioWeaponModel,
+														 rt_state.curStudioGlowShell,
 														 rt_state.curStudioGlend ),
 			.flags =
 				( hasinvis ? RG_MESH_PRIMITIVE_GLASS | RG_MESH_PRIMITIVE_IGNORE_REFRACT_AFTER

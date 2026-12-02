@@ -431,28 +431,35 @@ static int HTTP_FilePrepareRequest( httpfile_t *file )
 	else Q_strncpy( useragent, http_useragent.string, sizeof( useragent ));
 
 	const char *path_suffix = file->url_in_server ? "" : file->path;
+	const int default_port = file->server->secure ? 443 : 80;
+	string host_hdr;
+
+	if( file->server->port != default_port )
+		Q_snprintf( host_hdr, sizeof( host_hdr ), "%s:%d", file->server->host, file->server->port );
+	else
+		Q_strncpy( host_hdr, file->server->host, sizeof( host_hdr ));
 
 	if( file->to_memory )
 	{
 		file->query_length = Q_snprintf( file->buf, MAX_HTTP_BUFFER_SIZE + 1,
 			"GET %s%s HTTP/1.1\r\n"
-			"Host: %s:%d\r\n"
+			"Host: %s\r\n"
 			"User-Agent: %s\r\n"
 			"Accept: */*\r\n\r\n",
 			file->server->path, path_suffix,
-			file->server->host, file->server->port,
+			host_hdr,
 			useragent );
 	}
 	else
 	{
 		file->query_length = Q_snprintf( file->buf, MAX_HTTP_BUFFER_SIZE + 1,
 			"GET %s%s HTTP/1.1\r\n"
-			"Host: %s:%d\r\n"
+			"Host: %s\r\n"
 			"User-Agent: %s\r\n"
 			"Accept-Encoding: gzip, deflate\r\n"
 			"Accept: */*\r\n\r\n",
 			file->server->path, path_suffix,
-			file->server->host, file->server->port,
+			host_hdr,
 			useragent );
 	}
 	Q_strncpy( file->query_backup, file->buf, sizeof( file->query_backup ));

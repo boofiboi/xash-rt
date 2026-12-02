@@ -261,7 +261,7 @@ def build(bld):
 
 		# the execution stucks on macOS, disable for now
 		if bld.env.TESTS and Utils.unversioned_sys_platform() != 'darwin':
-			fs_tg = bld.get_tgen_by_name('filesystem_stdio')
+			fs_tg = bld.get_tgen_by_name('filesystem_stdio_cs')
 			fs_tg.post()
 			tg = bld.program(
 				source = server_source,
@@ -338,7 +338,7 @@ def build(bld):
 			linkflags += ['--preload-file', '%s@/rodir' % node.path_from(bld.bldnode)]
 
 		f(source = source,
-			target = 'xash',
+			target = 'xash_cs',
 			includes = includes,
 			features = 'cxx c',
 			use = libs,
@@ -358,7 +358,7 @@ def build(bld):
 
 		# the execution stucks on macOS, disable for now
 		if bld.env.TESTS and Utils.unversioned_sys_platform() != 'darwin':
-			fs_tg = bld.get_tgen_by_name('filesystem_stdio')
+			fs_tg = bld.get_tgen_by_name('filesystem_stdio_cs')
 			fs_tg.post()
 			tg = bld.program(source = source,
 				target = 'xash_tests',

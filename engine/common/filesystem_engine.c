@@ -220,7 +220,7 @@ static void FS_UnloadProgs( void )
 #elif XASH_ANDROID
 #define FILESYSTEM_STDIO_DLL "libfilesystem_stdio.so"
 #else
-#define FILESYSTEM_STDIO_DLL "filesystem_stdio." OS_LIB_EXT
+#define FILESYSTEM_STDIO_DLL "filesystem_stdio_cs." OS_LIB_EXT
 #endif
 
 static qboolean FS_LoadProgs( void )

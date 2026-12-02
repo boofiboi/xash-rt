@@ -23,11 +23,11 @@ GNU General Public License for more details.
 
 #if XASH_POSIX
 #include <dlfcn.h>
-#define XASHLIB OS_LIB_PREFIX "xash." OS_LIB_EXT
+#define XASHLIB OS_LIB_PREFIX "xash_cs." OS_LIB_EXT
 #define FreeLibrary( x ) dlclose( x )
 #elif XASH_WIN32
 #include <shellapi.h> // CommandLineToArgvW
-#define XASHLIB L"xash.dll"
+#define XASHLIB L"xash_cs.dll"
 #define SDL2LIB L"SDL2.dll"
 
 extern "C"
@@ -164,7 +164,7 @@ static int Sys_Start( void )
 	int ret;
 
 	Sys_LoadEngine();
-	ret = Host_Main( szArgc, szArgv, XASH_GAMEDIR, 0, XASH_DISABLE_MENU_CHANGEGAME ? NULL : Sys_ChangeGame );
+	ret = Host_Main( szArgc, szArgv, "cstrike", 0, XASH_DISABLE_MENU_CHANGEGAME ? NULL : Sys_ChangeGame );
 	Sys_UnloadEngine();
 
 	return ret;

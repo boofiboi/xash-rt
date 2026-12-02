@@ -192,7 +192,7 @@ Default build-depended cvar and constant values
 #endif // DEFAULT_DEV
 
 #ifndef DEFAULT_ALLOWCONSOLE
-	#define DEFAULT_ALLOWCONSOLE 0
+	#define DEFAULT_ALLOWCONSOLE 1
 #endif // DEFAULT_ALLOWCONSOLE
 
 #ifndef DEFAULT_FULLSCREEN

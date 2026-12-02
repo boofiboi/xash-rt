@@ -266,7 +266,10 @@ void RT_ParseStaticLightEntities()
 
                 if( has & LT_HAS_ALLANGLES )
                 {
-                    pitch = -light.allangles[ 0 ];
+                    if( fabsf( light.allangles[ 0 ] ) > 1e-3f )
+                    {
+                        pitch = -light.allangles[ 0 ];
+                    }
                     angle = light.allangles[ 1 ];
                 }
 
@@ -287,14 +290,20 @@ void RT_ParseStaticLightEntities()
                     pitch = light.pitch;
                 }
 
+                pitch = fmodf( pitch, 360.0f );
+                if( pitch > 180.0f )
+                {
+                    pitch -= 360.0f;
+                }
+                else if( pitch < -180.0f )
+                {
+                    pitch += 360.0f;
+                }
                 if( pitch > 0.0f )
                 {
                     pitch = -pitch;
                 }
-                if( pitch > -5.0f )
-                {
-                    pitch = -5.0f;
-                }
+                pitch = bound( -90.0f, pitch, -5.0f );
 
                 if( has_info )
                 {

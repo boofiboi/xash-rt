@@ -624,8 +624,8 @@ static void R_GetRendererName( char *dest, size_t size, const char *opt )
 	#define FMT1 "%s"
 	#define FMT2 "ref_%s"
 #else
-	#define FMT1 OS_LIB_PREFIX "%s." OS_LIB_EXT
-	#define FMT2 OS_LIB_PREFIX "ref_%s." OS_LIB_EXT
+	#define FMT1 OS_LIB_PREFIX "%s_cs." OS_LIB_EXT
+	#define FMT2 OS_LIB_PREFIX "ref_%s_cs." OS_LIB_EXT
 #endif
 		if( !Q_strncmp( opt, "ref_", 4 ))
 			Q_snprintf( dest, size, FMT1, opt );

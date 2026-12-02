@@ -1367,7 +1367,7 @@ qboolean UI_LoadProgs( void )
 
 	if(!( gameui.hInstance = COM_LoadLibrary( dllpath, false, false )))
 	{
-		string path = OS_LIB_PREFIX "menu." OS_LIB_EXT;
+		string path = OS_LIB_PREFIX "menu_cs." OS_LIB_EXT;
 
 		FS_AllowDirectPaths( true );
 

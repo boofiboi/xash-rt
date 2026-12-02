@@ -44,7 +44,7 @@ def build(bld):
 	if bld.env.RAYTRACING:
 		defines += ['XASH_RAYTRACING=1']
 
-	bld.shlib(target = 'filesystem_stdio',
+	bld.shlib(target = 'filesystem_stdio_cs',
 		features = 'seq format',
 		source = bld.path.ant_glob(['*.c', '*.cpp']),
 		use = libs,

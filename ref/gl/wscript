@@ -110,7 +110,7 @@ def build(bld):
 		bld.add_post_fun(copy_rtgl1_dll)
 
 	targets = {
-		'ref_gl': {
+		'ref_gl_cs': {
 			'enable':  bld.env.GL,
 			'libs':    (['GL'] if bld.env.GL_STATIC else []) + extra_libs,
 			'defines': (['XASH_GL_STATIC=1'] if bld.env.GL_STATIC else []) + extra_defines,

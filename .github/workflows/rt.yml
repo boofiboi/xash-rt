@@ -90,7 +90,7 @@ jobs:
       - name: Configure xash-rt
         shell: pwsh
         run: |
-          python waf configure --enable-raytracing -8 --enable-lto --enable-poly-opt --disable-menu-changegame -T Release
+          python waf configure --enable-raytracing -8 --enable-lto --enable-poly-opt -T Release
 
       - name: Build xash-rt
         shell: pwsh
@@ -226,7 +226,7 @@ jobs:
 
       - name: Configure xash-rt
         run: |
-          python3 waf configure -o build_linux --enable-raytracing -8 --enable-lto --enable-poly-opt --disable-menu-changegame --enable-bundled-deps -T Release
+          python3 waf configure -o build_linux --enable-raytracing -8 --enable-lto --enable-poly-opt --enable-bundled-deps -T Release
 
       - name: Build xash-rt
         run: |
