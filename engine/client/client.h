@@ -546,6 +546,18 @@ typedef struct bandwidth_test_s
 	qboolean failed;  // if bandwidth test has been failed
 } bandwidth_test_t;
 
+#define SERVER_QUERY_BUCKETS 256
+#define SERVER_QUERY_TIMEOUT 10.0
+
+// outstanding GoldSrc server browser query
+typedef struct server_query_s
+{
+	struct server_query_s *next;
+	netadr_t adr;
+	double expire_time;
+	qboolean challenged;
+} server_query_t;
+
 typedef struct
 {
 	connstate_t	state;
@@ -654,6 +666,10 @@ typedef struct
 	int extensions;
 
 	netadr_t serveradr;
+
+	// GoldSrc server browser queries waiting for an answer
+	server_query_t *server_queries[SERVER_QUERY_BUCKETS];
+	double server_queries_cleanup_time;
 
 	// do we accept utf8 as input
 	qboolean accept_utf8;
@@ -792,6 +808,24 @@ void CL_Disconnect_f( void );
 void CL_ProcessFile( qboolean successfully_received, const char *filename );
 void CL_WriteUsercmd( connprotocol_t proto, sizebuf_t *msg, int from, int to );
 void CL_SetupNetchanForProtocol( connprotocol_t proto );
+static inline int CL_GetProtocolVersion( connprotocol_t proto )
+{
+	switch( proto )
+	{
+	case PROTO_CURRENT:
+		return PROTOCOL_VERSION;
+	case PROTO_QUAKE:
+		return PROTOCOL_VERSION_QUAKE;
+	case PROTO_GOLDSRC_STEAM:
+		return PROTOCOL_GOLDSRC_STEAM_VERSION;
+	case PROTO_GOLDSRC_WON46:
+		return PROTOCOL_GOLDSRC_WON46_VERSION;
+	case PROTO_GOLDSRC_WON45:
+		return PROTOCOL_GOLDSRC_WON45_VERSION;
+	}
+
+	return PROTOCOL_VERSION;
+}
 qboolean CL_PrecacheResources( void );
 void CL_SetupOverviewParams( void );
 void CL_UpdateFrameLerp( void );
@@ -799,8 +833,9 @@ int CL_IsDevOverviewMode( void );
 void CL_SignonReply( connprotocol_t proto );
 void CL_ClearState( void );
 void CL_SetCheatState( qboolean multiplayer, qboolean allow_cheats );
-void CL_SendGoldSrcConnectPacket( netadr_t adr, int challenge, const void *ticket, size_t ticketlen );
+void CL_SendGoldSrcConnectPacket( connprotocol_t proto, netadr_t adr, int challenge, const void *ticket, size_t ticketlen );
 void CL_NotifyServerListResponse( void );
+void CL_ServerQueryTrack( netadr_t adr );
 qboolean CL_NetRequestSend( net_request_t *nr );
 void CL_Escape_f( void );
 
@@ -917,6 +952,11 @@ static inline cl_entity_t *CL_GetEntityByIndex( int index )
 static inline model_t *CL_ModelHandle( int modelindex )
 {
 	return likely( modelindex >= 0 && modelindex < MAX_MODELS ) ? cl.models[modelindex] : NULL;
+}
+
+static inline int CL_SoundHandle( int soundindex )
+{
+	return likely( soundindex >= 0 && soundindex < MAX_SOUNDS ) ? cl.sound_index[soundindex] : 0;
 }
 
 static inline qboolean CL_IsThirdPerson( void )

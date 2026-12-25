@@ -40,18 +40,10 @@ static const char *const file_exts[] =
 
 	// ban mobile archives
 	"apk", "ipa",
+
+	// ban archives that would be mounted with everything inside them, only WADs are allowed
+	"pak", "pk3",
 };
-
-#ifdef _DEBUG
-void DBG_AssertFunction( qboolean fExpr, const char* szExpr, const char* szFile, int szLine, const char* szMessage )
-{
-	if( fExpr ) return;
-
-	if( szMessage != NULL )
-		Con_DPrintf( S_ERROR "ASSERT FAILED:\n %s \n(%s@%d)\n%s\n", szExpr, szFile, szLine, szMessage );
-	else Con_DPrintf( S_ERROR "ASSERT FAILED:\n %s \n(%s@%d)\n", szExpr, szFile, szLine );
-}
-#endif	// DEBUG
 
 static int idum = 0;
 
@@ -368,7 +360,6 @@ static byte *LZSS_CompressNoAlloc( lzss_state_t *state, byte *pInput, int input_
 	if( input_length != 0 )
 	{
 		// unexpected failure
-		Assert( 0 );
 		state->hash_table = NULL;
 		state->hash_node = NULL;
 		return NULL;
@@ -444,7 +435,7 @@ uint LZSS_Decompress( const byte *pInput, byte *pOutput, size_t input_len, size_
 
 		if( cmdByte & 0x01 )
 		{
-			if( pInput > pInputEnd )
+			if( pInput >= pInputEnd )
 				return 0;
 
 			int position = *pInput++ << LZSS_LOOKSHIFT;
@@ -475,10 +466,8 @@ uint LZSS_Decompress( const byte *pInput, byte *pOutput, size_t input_len, size_
 	}
 
 	if( totalBytes != actualSize )
-	{
-		Assert( 0 );
 		return 0;
-	}
+
 	return totalBytes;
 }
 
@@ -781,7 +770,9 @@ qboolean COM_IsSafeFileToDownload( const char *filename )
 
 	for( int i = 0; i < len; i++ )
 	{
-		if( !isprint( filename[i] ))
+		byte c = filename[i];
+
+		if( c < ' ' || c >= 0x7f )
 			return false;
 	}
 
@@ -808,6 +799,10 @@ qboolean COM_IsSafeFileToDownload( const char *filename )
 		if( !Q_stricmp( ext, file_exts[i] ))
 			return false;
 	}
+
+	// engine passes its entries to the movie command at startup
+	if( !Q_stricmp( COM_FileWithoutPath( lwrfilename ), COM_FileWithoutPath( DEFAULT_VIDEOLIST_PATH )))
+		return false;
 
 	return true;
 }
@@ -983,6 +978,15 @@ void Test_RunCommon( void )
 	TASSERT_EQi( COM_IsSafeFileToDownload( "!MD5/../../valve/resource/GameMenu.res" ), false );
 	TASSERT_EQi( COM_IsSafeFileToDownload( "not-a-virus-trust-me.bat" ), false );
 	TASSERT_EQi( COM_IsSafeFileToDownload( "a-texture.png" ), true );
+	TASSERT_EQi( COM_IsSafeFileToDownload( "sound/a\tb.wav" ), false );
+	TASSERT_EQi( COM_IsSafeFileToDownload( "sound/a\x7f" "b.wav" ), false );
+	TASSERT_EQi( COM_IsSafeFileToDownload( "sound/\xd0\xb0.wav" ), false );
+	TASSERT_EQi( COM_IsSafeFileToDownload( "media/StartupVids.txt" ), false );
+	TASSERT_EQi( COM_IsSafeFileToDownload( "./media//STARTUPVIDS.TXT" ), false );
+	TASSERT_EQi( COM_IsSafeFileToDownload( "media/credits.txt" ), true );
+	TASSERT_EQi( COM_IsSafeFileToDownload( "pak0.pak" ), false );
+	TASSERT_EQi( COM_IsSafeFileToDownload( "Maps.PK3" ), false );
+	TASSERT_EQi( COM_IsSafeFileToDownload( "halflife.wad" ), true );
 
 	Msg( "Checking LZSS_Decompress...\n" );
 	Test_LZSS();

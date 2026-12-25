@@ -694,8 +694,8 @@ void SV_DeactivateServer( void )
 	if( !COM_StringEmptyOrNULL( cycle ))
 		Cbuf_AddTextf( "exec %s\n", cycle );
 
-	if( !COM_StringEmpty( sv.name ))
-		Cbuf_AddTextf( "exec maps/%s_unload.cfg\n", sv.name );
+	if( !COM_StringEmpty( sv.name ) && !Q_strpbrk( sv.name, "\"\r\n" ))
+		Cbuf_AddTextf( "exec \"maps/%s_unload.cfg\"\n", sv.name );
 
 	if( !svs.initialized || sv.state == ss_dead )
 		return;
@@ -968,7 +968,8 @@ qboolean SV_SpawnServer( const char *mapname, const char *startspot, qboolean ba
 	if( !COM_StringEmptyOrNULL( cycle ))
 		Cbuf_AddTextf( "exec %s\n", cycle );
 
-	Cbuf_AddTextf( "exec maps/%s_load.cfg\n", mapname );
+	if( !Q_strpbrk( mapname, "\"\r\n" ))
+		Cbuf_AddTextf( "exec \"maps/%s_load.cfg\"\n", mapname );
 
 	// let's not have any servers with no name
 	if( COM_StringEmptyOrNULL( hostname.string ))
@@ -1034,6 +1035,10 @@ qboolean SV_SpawnServer( const char *mapname, const char *startspot, qboolean ba
 	Q_snprintf( sv.model_precache[WORLD_INDEX], sizeof( sv.model_precache[0] ), "maps/%s.bsp", sv.name );
 	SetBits( sv.model_precache_flags[WORLD_INDEX], RES_FATALIFMISSING );
 	sv.worldmodel = sv.models[WORLD_INDEX] = Mod_LoadWorld( sv.model_precache[WORLD_INDEX], true );
+
+	if( !sv.worldmodel )
+		return false;
+
 	CRC32_MapFile( &sv.worldmapCRC, sv.model_precache[WORLD_INDEX], svs.maxclients > 1 );
 
 	if( FBitSet( host.features, ENGINE_QUAKE_COMPATIBLE ) && FS_FileExists( "progs.dat", false ))

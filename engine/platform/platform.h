@@ -51,14 +51,13 @@ typedef enum
 
 platform_orientation_t Platform_GetDisplayOrientation( void );
 
-// legacy iOS port functions
 #if XASH_IOS
-int IOS_GetArgs( char ***argv );
 const char *IOS_GetDocsDir( void );
 const char *IOS_GetExecDir( void );
-void IOS_LaunchDialog( void );
 void IOS_GetWindowInsets( void *window, float insets[4] );
-#endif // TARGET_OS_IOS
+void IOS_PrepareView( void );
+qboolean IOS_Vibrate( float time, int low_freq, int high_freq );
+#endif // XASH_IOS
 
 #if XASH_WIN32 || XASH_LINUX
 #define XASH_PLATFORM_HAVE_STATUS 1
@@ -79,6 +78,7 @@ qboolean Platform_CheckLibraryDirectDependency( const byte *data, size_t size, c
 #if XASH_POSIX
 double Posix_GetCPUTime( void );
 void Posix_Daemonize( void );
+void Posix_IgnoreSigpipe( void );
 void Posix_SetupSigtermHandling( void );
 char *Posix_Input( void );
 void Posix_InitConsole( void );
@@ -199,6 +199,7 @@ static inline void Platform_Init( qboolean con_showalways )
 #if XASH_POSIX
 	// daemonize as early as possible, because we need to close our file descriptors
 	Posix_Daemonize( );
+	Posix_IgnoreSigpipe( );
 #endif
 
 #if XASH_SDL

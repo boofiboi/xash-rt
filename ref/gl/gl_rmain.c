@@ -43,7 +43,8 @@ void R_AllowFog( qboolean allowed )
 {
 	if( allowed )
 	{
-		if( glState.isFogEnabled && gl_fog.value )
+		// 2D mode keeps fog away from HUD, console and menu
+		if( glState.isFogEnabled && gl_fog.value && !glState.in2DMode )
 			pglEnable( GL_FOG );
 	}
 	else
@@ -245,6 +246,9 @@ qboolean R_AddEntity( struct cl_entity_s *clent, int type )
 	if( !r_drawentities->value )
 		return false; // not allow to drawing
 
+	if( !clent || !clent->model )
+		return false; // if set to invisible, skip
+
 	if( FBitSet( clent->curstate.effects, EF_NODRAW ))
 		return false; // done
 
@@ -299,14 +303,24 @@ qboolean R_AddEntity( struct cl_entity_s *clent, int type )
 
 /*
 =============
+R_SetClearColor
+=============
+*/
+static void R_SetClearColor( void )
+{
+	if( ENGINE_GET_PARM( PARM_DEV_OVERVIEW ))
+		pglClearColor( 0.0f, 1.0f, 0.0f, 1.0f ); // green background (Valve rules)
+	else pglClearColor( 0.5f, 0.5f, 0.5f, 1.0f );
+}
+
+/*
+=============
 R_Clear
 =============
 */
 static void R_Clear( int bitMask )
 {
-	if( ENGINE_GET_PARM( PARM_DEV_OVERVIEW ))
-		pglClearColor( 0.0f, 1.0f, 0.0f, 1.0f ); // green background (Valve rules)
-	else pglClearColor( 0.5f, 0.5f, 0.5f, 1.0f );
+	R_SetClearColor();
 
 	int bits = GL_DEPTH_BUFFER_BIT;
 
@@ -615,11 +629,6 @@ static gl_texture_t *R_RecursiveFindWaterTexture( const mnode_t *node, const mno
 {
 	gl_texture_t *tex = NULL;
 
-	// assure the initial node is not null
-	// we could check it here, but we would rather check it
-	// outside the call to get rid of one additional recursion level
-	Assert( node != NULL );
-
 	// ignore solid nodes
 	if( node->contents == CONTENTS_SOLID )
 		return NULL;
@@ -836,11 +845,8 @@ static void R_DrawEntitiesOnList( void )
 		RI.currententity = tr.draw_list->solid_entities[i];
 		RI.currentmodel = RI.currententity->model;
 
-		if( !RI.currentmodel && RI.currententity->player && !FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
+		if( !RI.currentmodel )
 			continue;
-
-		Assert( RI.currententity != NULL );
-		Assert( RI.currentmodel != NULL );
 
 		switch( RI.currentmodel->type )
 		{
@@ -871,11 +877,8 @@ static void R_DrawEntitiesOnList( void )
 		RI.currententity = tr.draw_list->solid_entities[i];
 		RI.currentmodel = RI.currententity->model;
 
-		if( !RI.currentmodel && RI.currententity->player && !FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
+		if( !RI.currentmodel )
 			continue;
-
-		Assert( RI.currententity != NULL );
-		Assert( RI.currentmodel != NULL );
 
 		switch( RI.currentmodel->type )
 		{
@@ -919,11 +922,8 @@ static void R_DrawEntitiesOnList( void )
 
 		if( tr.blend <= 0.0f ) continue;
 
-		if( !RI.currentmodel && RI.currententity->player && !FBitSet( RI.rvp.flags, RF_DRAW_WORLD ))
+		if( !RI.currentmodel )
 			continue;
-
-		Assert( RI.currententity != NULL );
-		Assert( RI.currentmodel != NULL );
 
 		switch( RI.currentmodel->type )
 		{
@@ -1157,7 +1157,7 @@ static void RT_TryDrawCustomChapterIntro()
 
     const float duration_solid   = 3.0f;
     const float duration_fadeout = 2.0f;
-    Assert( duration_fadeout > 0 );
+    assert( duration_fadeout > 0 );
     const float background_opacity = 0.3f;
 
     if( RT_CVAR_TO_BOOL( _rt_chaptershow ) )
@@ -1696,6 +1696,30 @@ static void UpscaleCvarsToRtgl( RgDrawFrameRenderResolutionParams* pDst )
 // clang-format on
 #endif
 
+#if XASH_WIN32
+/*
+===============
+R_NudgePresent
+===============
+*/
+static void R_NudgePresent( void )
+{
+	// Intel's Windows OpenGL driver keeps presenting black frames for a while
+	// after an exclusive fullscreen window is restored from minimize: consuming
+	// a freshly cleared pixel right before the swap makes it present the finished
+	// frame again. The scissor test is off everywhere else in the renderer and
+	// the clear color is the one R_Clear last set, so both are restored to known
+	// values here instead of being queried back from the driver, which would
+	// force it to finish the queued work and stall the frame
+	pglEnable( GL_SCISSOR_TEST );
+	pglScissor( 0, 0, 1, 1 );
+	pglClearColor( 0.0f, 0.0f, 0.0f, 1.0f );
+	pglClear( GL_COLOR_BUFFER_BIT );
+	pglDisable( GL_SCISSOR_TEST );
+	R_SetClearColor();
+}
+#endif // XASH_WIN32
+
 /*
 ===============
 R_EndFrame
@@ -1715,6 +1739,9 @@ void R_EndFrame( void )
 	R_Set2DMode( false );
 #if XASH_PS4
 	GNM_ShimEndFrame();
+#endif
+#if XASH_WIN32
+	R_NudgePresent();
 #endif
 	gEngfuncs.GL_SwapBuffers();
 

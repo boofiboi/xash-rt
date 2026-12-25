@@ -113,7 +113,12 @@ GL_LoadTexMatrixExt
 */
 void GL_LoadTexMatrixExt( const float *glmatrix )
 {
-	Assert( glmatrix != NULL );
+	if( !glmatrix )
+	{
+		gEngfuncs.Con_Printf( S_ERROR "%s: NULL matrix\n", __func__ );
+		return;
+	}
+
 	pglMatrixMode( GL_TEXTURE );
 	pglLoadMatrixf( glmatrix );
 	glState.texIdentityMatrix[glState.activeTMU] = false;

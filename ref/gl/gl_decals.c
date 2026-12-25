@@ -403,6 +403,9 @@ static int SHClip( float *vert, int vertCount, float *out, int edge )
 	{
 		float *p = &vert[j * VERTEXSIZE];
 
+		if( outCount + 2 > MAX_DECALCLIPVERT )
+			return 0;
+
 		if( R_ClipInside( p, edge ))
 		{
 			if( R_ClipInside( s, edge ))
@@ -465,6 +468,14 @@ static float *R_DecalVertsClip( decal_t *pDecal, msurface_t *surf, int texture, 
 
 	// figure out where the decal maps onto the surface.
 	R_SetupDecalClip( pDecal, surf, texture, textureSpaceBasis, decalWorldScale );
+
+	if( surf->polys->numverts > MAX_DECALCLIPVERT )
+	{
+		if( pVertCount )
+			*pVertCount = 0;
+
+		return g_DecalClipVerts[0];
+	}
 
 	// build the initial list of vertices from the surface verts.
 	R_SetupDecalVertsForMSurface( pDecal, surf, textureSpaceBasis, g_DecalClipVerts[0] );
@@ -988,7 +999,6 @@ void DrawSurfaceDecals( msurface_t *fa, qboolean single, qboolean reverse )
 	if( !fa->pdecals ) return;
 
 	cl_entity_t *e = RI.currententity;
-	Assert( e != NULL );
 
 	if( single )
 	{
@@ -1121,7 +1131,6 @@ void DrawDecalsBatch( void )
 		return;
 
 	cl_entity_t *e = RI.currententity;
-	Assert( e != NULL );
 
 	if( e->curstate.rendermode != kRenderTransTexture )
 	{

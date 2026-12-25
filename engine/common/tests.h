@@ -48,6 +48,7 @@ void Test_RunChallenge( void );
 void Test_RunGamma( void );
 void Test_RunDelta( void );
 void Test_RunBuffer( void );
+void Test_RunNetchan( void );
 void Test_RunMunge( void );
 void Test_RunModBmodel( void );
 void Test_RunTitles( void );
@@ -60,6 +61,7 @@ void Test_RunTouch( void );
 void Test_CollectTouchInput( float *pitch, float *yaw, qboolean filter );
 #endif
 void Test_RunWindowInsets( void );
+void Test_RunVoice( void );
 
 #define TEST_LIST_0 \
 	Test_RunLibCommon(); \
@@ -70,6 +72,7 @@ void Test_RunWindowInsets( void );
 	Test_RunQueryRateLimit(); \
 	Test_RunChallenge(); \
 	Test_RunBuffer(); \
+	Test_RunNetchan(); \
 	Test_RunDelta(); \
 	Test_RunMunge(); \
 	Test_RunModBmodel(); \
@@ -88,7 +91,8 @@ void Test_RunWindowInsets( void );
 
 #define TEST_LIST_1_CLIENT \
 	Test_RunVOX(); \
-	Test_RunTitles();
+	Test_RunTitles(); \
+	Test_RunVoice();
 
 #endif
 

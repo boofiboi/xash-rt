@@ -973,8 +973,6 @@ clear edict for reuse
 */
 void SV_InitEdict( edict_t *pEdict )
 {
-	Assert( pEdict != NULL );
-
 	SV_FreePrivateData( pEdict );
 	memset( &pEdict->v, 0, sizeof( entvars_t ));
 	pEdict->v.pContainingEntity = pEdict;
@@ -994,7 +992,6 @@ unlink edict from world and free it
 */
 void SV_FreeEdict( edict_t *pEdict )
 {
-	Assert( pEdict != NULL );
 	if( pEdict->free ) return;
 
 	// unlink from world
@@ -1360,7 +1357,6 @@ static void GAME_EXPORT pfnChangeLevel( const char *level, const char *landmark 
 {
 	static uint	last_spawncount = 0;
 	char		landname[MAX_QPATH];
-	char		*text;
 
 	if( COM_StringEmptyOrNULL( level ) || sv.state != ss_active )
 		return; // ???
@@ -1377,10 +1373,15 @@ static void GAME_EXPORT pfnChangeLevel( const char *level, const char *landmark 
 	// emulate this bug for compatibility
 	if( !COM_StringEmptyOrNULL( landmark ))
 	{
-		text = (char *)landname;
-		while( *landmark && ((byte)*landmark) != ' ' )
-			*text++ = *landmark++;
-		*text = '\0';
+		size_t len = 0;
+
+		while( landmark[len] && landmark[len] != ' ' && len < sizeof( landname ) - 1 )
+		{
+			landname[len] = landmark[len];
+			len++;
+		}
+
+		landname[len] = '\0';
 	}
 #else
 	Q_strncpy( landname, landmark, sizeof( landname ));
@@ -1517,7 +1518,6 @@ static edict_t *GAME_EXPORT SV_FindEntityByString( edict_t *pStartEdict, const c
 			}
 			break;
 		default:
-			ASSERT( 0 );
 			break;
 		}
 	}
@@ -2927,7 +2927,11 @@ pfnPvAllocEntPrivateData
 */
 static void *GAME_EXPORT pfnPvAllocEntPrivateData( edict_t *pEdict, long cb )
 {
-	Assert( pEdict != NULL );
+	if( !pEdict )
+	{
+		Con_Printf( S_ERROR "%s: NULL entity\n", __func__ );
+		return NULL;
+	}
 
 	SV_FreePrivateData( pEdict );
 
@@ -4878,6 +4882,7 @@ static qboolean SV_ParseEdict( char **pfile, edict_t *ent )
 {
 	KeyValueData	pkvd[256]; // per one entity
 	qboolean		adjust_origin = false, customentity;
+	qboolean		toomany = false;
 	int		numpairs = 0;
 	const char	*classname = NULL;
 
@@ -4946,20 +4951,26 @@ static qboolean SV_ParseEdict( char **pfile, edict_t *ent )
 		for( len = Q_strlen( keyname ); len > 0 && keyname[len - 1] == ' '; len-- )
 			keyname[len - 1] = '\0';
 
+		// the rest of the entity still has to be read up to the closing brace
+		if( numpairs >= ARRAYSIZE( pkvd ))
+		{
+			if( !toomany )
+			{
+				if( classname )
+					Con_Printf( S_ERROR "%s: too many keyvalue pairs for %s!\n", __func__, classname );
+				else Con_Printf( S_ERROR "%s: too many keyvalue pairs!\n", __func__ );
+			}
+
+			toomany = true;
+			continue;
+		}
+
 		// create keyvalue strings
 		pkvd[numpairs].szClassName = (char*)""; // unknown at this moment
 		pkvd[numpairs].szKeyName = copystring( keyname );
 		pkvd[numpairs].szValue = copystring( value );
 		pkvd[numpairs].fHandled = false;
 		numpairs++;
-
-		if( numpairs > ARRAYSIZE( pkvd ))
-		{
-			if( classname )
-				Con_Printf( S_ERROR "%s: too many keyvalue pairs for %s!\n", __func__, classname );
-			else Con_Printf( S_ERROR "%s: too many keyvalue pairs!\n", __func__ );
-			break;
-		}
 	}
 
 	if( classname == NULL )
@@ -5073,8 +5084,6 @@ static void SV_LoadFromFile( const char *mapname, char *entities )
 	char	token[2048];
 	qboolean	create_world = true;
 	edict_t	*ent;
-
-	Assert( entities != NULL );
 
 	// user dll can override spawn entities function (Xash3D extension)
 	if( !svgame.physFuncs.SV_LoadEntities || !svgame.physFuncs.SV_LoadEntities( mapname, entities ))

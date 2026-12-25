@@ -125,11 +125,6 @@ jobs:
 
           Copy-Item -Path "$rtgl1Dir/Build/x64-Release/Release/RayTracedGL1.dll" -Destination "package/rt_bin/RayTracedGL1.dll" -Force
           Copy-Item -Path "$rtgl1Dir/Build/x64-Release/Release/NRI.dll" -Destination "package/rt_bin/NRI.dll" -Force
-          if (Test-Path "$rtgl1Dir/Build/x64-Release/Release/nvngx_dlss.dll") {
-            Copy-Item -Path "$rtgl1Dir/Build/x64-Release/Release/nvngx_*.dll" -Destination "package/rt_bin/" -Force
-          } elseif (Test-Path "$rtgl1Dir/Source/External/DLSS/lib/Windows_x86_64/rel/nvngx_dlss.dll") {
-            Copy-Item -Path "$rtgl1Dir/Source/External/DLSS/lib/Windows_x86_64/rel/nvngx_*.dll" -Destination "package/rt_bin/" -Force
-          }
           if (Test-Path "$rtgl1Dir/Build/x64-Release/Release/amd_fidelityfx_loader_vk.dll") {
             Copy-Item -Path "$rtgl1Dir/Build/x64-Release/Release/amd_fidelityfx_loader_vk.dll" -Destination "package/rt_bin/" -Force
             Copy-Item -Path "$rtgl1Dir/Build/x64-Release/Release/amd_fidelityfx_upscaler_vk.dll" -Destination "package/rt_bin/" -Force

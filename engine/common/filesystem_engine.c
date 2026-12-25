@@ -43,9 +43,9 @@ fs_globals_t *FI;
 static pfnCreateInterface_t fs_pfnCreateInterface;
 static HINSTANCE fs_hInstance;
 
-search_t *FS_Search( const char *pattern, int caseinsensitive, int gamedironly )
+search_t *FS_Search( const char *pattern, int caseinsensitive, int search_flags )
 {
-	return g_fsapi.Search( pattern, caseinsensitive, gamedironly );
+	return g_fsapi.Search( pattern, caseinsensitive, search_flags );
 }
 
 int FS_Close( file_t *file )
@@ -92,6 +92,9 @@ static uint32_t FS_MountFlags( void )
 	if( fs_mount_hd.value ) SetBits( flags, FS_MOUNT_HD );
 	if( fs_mount_addon.value ) SetBits( flags, FS_MOUNT_ADDON );
 	if( fs_mount_l10n.value ) SetBits( flags, FS_MOUNT_L10N );
+
+	if( !Host_IsDedicated( ))
+		SetBits( flags, FS_MOUNT_DOWNLOADS );
 
 	return flags;
 }

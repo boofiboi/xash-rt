@@ -74,8 +74,9 @@ class Subproject:
 		return True
 
 class RefDll:
-	def __init__(self, name, default, key = None, all_renderers = True):
+	def __init__(self, name, readable, default, key = None, all_renderers = True):
 		self.name = name
+		self.readable = readable
 		self.default = default
 		self.dest = key if key else name.upper()
 		self.all_renderers = all_renderers
@@ -101,7 +102,15 @@ class RefDll:
 		env[self.dest] = (force and self.all_renderers) or opts.__dict__[self.dest]
 
 	def register_define(self, conf):
-		conf.define_cond('XASH_REF_%s_ENABLED' % self.dest, conf.env[self.dest])
+		short_names = conf.get_define('XASH_REF_SHORT_NAMES') or ''
+		long_names = conf.get_define('XASH_REF_LONG_NAMES') or ''
+
+		if conf.env[self.dest]:
+			short_names += '"%s",' % self.name
+			long_names += '"%s",' % self.readable
+
+		conf.define('XASH_REF_SHORT_NAMES', short_names, quote = False)
+		conf.define('XASH_REF_LONG_NAMES', long_names, quote = False)
 
 SUBDIRS = [
 	# always configured and built
@@ -160,14 +169,15 @@ SUBDIRS = [
 	Subproject('ref/gl/gnm_shim',            lambda x: x.env.CLIENT and x.env.GL and x.env.DEST_OS == 'ps4'),
 ]
 
+# ordering is important, the engine tries renderers in this order
 REFDLLS = [
-	RefDll('soft', False, all_renderers = False),
-	RefDll('gl', True),
-	RefDll('gles1', False, 'NANOGL'),
-	RefDll('gles2', False, 'GLWES'),
-	RefDll('gl4es', False),
-	RefDll('gles3compat', False, 'GLES3COMPAT'),
-	RefDll('null', False),
+	RefDll('gl', 'OpenGL', True),
+	RefDll('gles1', 'GLES1 (NanoGL)', False, 'NANOGL'),
+	RefDll('gles2', 'GLES2 (gl-wes-v2)', False, 'GLWES'),
+	RefDll('gl4es', 'GL4ES', False),
+	RefDll('gles3compat', 'GLES3 (gl2_shim)', False, 'GLES3COMPAT'),
+	RefDll('soft', 'Software', False, all_renderers = False),
+	RefDll('null', 'Null', False),
 ]
 
 def options(opt):
@@ -217,6 +227,9 @@ def options(opt):
 
 	grp.add_option('--disable-rpath', action = 'store_false', dest = 'ENABLE_RPATH', default = True,
 		help = 'disables rpath, duh!')
+
+	grp.add_option('--enable-install-headers', action = 'store_true', dest = 'INSTALL_HEADERS', default = False,
+		help = 'install SDK headers alongside binaries [default: %(default)s]')
 
 	# a1ba: special option for me
 	grp.add_option('--enable-msvcdeps', action='store_true', dest='MSVCDEPS', default=False, help='')
@@ -558,16 +571,17 @@ def configure(conf):
 	conf.env.TESTS         = conf.options.TESTS
 	conf.env.ENABLE_UTILS  = conf.options.ENABLE_UTILS
 	conf.env.ENABLE_FUZZER = conf.options.ENABLE_FUZZER
+	conf.env.INSTALL_HEADERS = conf.options.INSTALL_HEADERS
 	conf.env.FREEVGUI_XASH_SUPPORT = True
+
+	conf.env.LAUNCHER = conf.env.DEST_OS not in ['android', 'nswitch', 'psvita', 'ps4', 'dos', 'emscripten'] and not conf.env.IOS and not conf.env.MAGX and not conf.env.STATIC_LINKING
 
 	if not conf.options.DEDICATED:
 		conf.env.SERVER = conf.options.ENABLE_DEDICATED
 		conf.env.CLIENT = True
-		conf.env.LAUNCHER = conf.env.DEST_OS not in ['android', 'nswitch', 'psvita', 'ps4', 'dos', 'emscripten'] and not conf.env.IOS and not conf.env.MAGX and not conf.env.STATIC_LINKING
 	else:
 		conf.env.SERVER = True
 		conf.env.CLIENT = False
-		conf.env.LAUNCHER = False
 
 	conf.env.TUI = conf.options.ENABLE_TUI
 
@@ -664,6 +678,7 @@ def configure(conf):
 	# indicate if we are packaging for Linux/BSD
 	if conf.options.PACKAGING:
 		conf.env.PREFIX = conf.options.prefix
+		conf.env.INCLUDEDIR = '${PREFIX}/include/xash3d'
 		if conf.env.SAILFISH:
 			# Harbour allows shipping libraries only in /usr/share/<name>/lib, including the game libraries in rodir
 			conf.env.LIBDIR = os.path.join(conf.env.PREFIX, 'share', conf.env.SAILFISH_PACKAGE, 'lib')
@@ -680,6 +695,7 @@ def configure(conf):
 			conf.env.SHAREDIR = conf.env.PREFIX
 		else:
 			conf.env.SHAREDIR = conf.env.LIBDIR = conf.env.BINDIR = conf.env.PREFIX
+		conf.env.INCLUDEDIR = os.path.join(conf.env.PREFIX, 'include')
 
 	# there was a check for system libbacktrace but we can't be sure if it supports fileline or not
 	# therefore, always build libbacktrace ourselves
@@ -788,7 +804,7 @@ def build(bld):
 		if rtgl1_dll:
 			extra_rt_files.append(rtgl1_dll)
 			rt_dir = os.path.dirname(rtgl1_dll)
-			side_names = [nri_name] if bld.env.DEST_OS == 'win32' else [nri_name, 'libnvidia-ngx-dlss.so.310.9.16', 'libnvidia-ngx-dlssd.so.310.9.16', 'libnvidia-ngx-dlssg.so.310.9.16']
+			side_names = [nri_name]
 			for extra_name in side_names:
 				p = os.path.join(rt_dir, extra_name)
 				if os.path.exists(p) and p not in extra_rt_files:
