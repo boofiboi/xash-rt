@@ -65,7 +65,7 @@ Before opening an issue, ensure your problem is not already listed and follows t
 ---
 ## Contributing
 Anybody that wants to contribute is free to create a pull request/issue.
-#### AI use
+### AI use
 AI use is fine, however please avoid repeated slop pull requests such as these:
 - *reformat entire codebase for no reason*
 - _add useless thing to readme_
