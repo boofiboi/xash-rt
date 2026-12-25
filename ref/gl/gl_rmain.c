@@ -1581,11 +1581,13 @@ static void UpscaleCvarsToRtgl( RgDrawFrameRenderResolutionParams* pDst )
     RgBool32 dlss_ok    = rgUtilIsUpscaleTechniqueAvailable( rg_instance, RG_RENDER_UPSCALE_TECHNIQUE_NVIDIA_DLSS );
     RgBool32 fg_ok      = rgUtilIsFrameGenerationAvailable( rg_instance );
     RgBool32 dlss_fg_ok = rgUtilIsDlssgAvailable( rg_instance );
+    uint32_t dlss_fg_max = rgUtilGetDlssgMaxGeneratedFrames( rg_instance );
 
     gEngfuncs.Cvar_Set( rt_cvars._rt_fsr3_available->name, fsr3_ok ? "1" : "0" );
     gEngfuncs.Cvar_Set( rt_cvars._rt_dlss_available->name, dlss_ok ? "1" : "0" );
     gEngfuncs.Cvar_Set( rt_cvars._rt_framegen_available->name, fg_ok ? "1" : "0" );
     gEngfuncs.Cvar_Set( rt_cvars._rt_dlss_framegen_available->name, dlss_fg_ok ? "1" : "0" );
+    gEngfuncs.Cvar_SetValue( rt_cvars._rt_dlss_framegen_max->name, ( float )dlss_fg_max );
 
     int method = RT_CVAR_TO_INT32( rt_upscale_method );
     int quality = RT_CVAR_TO_INT32( rt_upscale_quality );
@@ -1659,21 +1661,6 @@ static void UpscaleCvarsToRtgl( RgDrawFrameRenderResolutionParams* pDst )
     prev_upscale_active = upscale_active;
     prev_vintage = vintage;
 
-    static int prev_fg_warn = -1;
-    int fg_wanted = ( rt_cvars.rt_framegen && RT_CVAR_TO_INT32( rt_framegen ) > 0 );
-    if( fg_wanted && !fg_ok && effective_method != 2 )
-    {
-        if( prev_fg_warn != 1 )
-        {
-            gEngfuncs.Con_Printf( S_NOTE "Enabling frame generation requires vid_restart\n" );
-            prev_fg_warn = 1;
-        }
-    }
-    else
-    {
-        prev_fg_warn = fg_wanted ? 1 : 0;
-    }
-
     if( effective_method == 1 )
     {
         pDst->upscaleTechnique = RG_RENDER_UPSCALE_TECHNIQUE_AMD_FSR;
@@ -1746,11 +1733,32 @@ void R_EndFrame( void )
 		ResolutionToRtgl( &resolution_params, winsize, &pixstorage );
 		UpscaleCvarsToRtgl( &resolution_params );
 
-		resolution_params.enableFrameGeneration =
-			( rt_cvars.rt_framegen && RT_CVAR_TO_INT32( rt_framegen ) > 0 ) &&
-			( ( resolution_params.upscaleTechnique == RG_RENDER_UPSCALE_TECHNIQUE_NVIDIA_DLSS )
-				? rgUtilIsDlssgAvailable( rg_instance )
-				: rgUtilIsFrameGenerationAvailable( rg_instance ) );
+		float    fg_val = rt_cvars.rt_framegen ? RT_CVAR_TO_FLOAT( rt_framegen ) : 0.0f;
+		uint32_t fg_req = 0;
+		if( fg_val >= 0.5f )
+		{
+			fg_req = ( fg_val >= 100.0f ) ? 100u : ( uint32_t )( fg_val + 0.5f );
+		}
+
+		qboolean is_dlss_upscale = ( resolution_params.upscaleTechnique == RG_RENDER_UPSCALE_TECHNIQUE_NVIDIA_DLSS );
+		uint32_t max_fg_frames   = is_dlss_upscale
+			? rgUtilGetDlssgMaxGeneratedFrames( rg_instance )
+			: ( rgUtilIsFrameGenerationAvailable( rg_instance ) ? 1u : 0u );
+
+		if( fg_req > 0 && max_fg_frames > 0 )
+		{
+			if( fg_req > max_fg_frames )
+			{
+				fg_req = max_fg_frames;
+			}
+			resolution_params.enableFrameGeneration             = true;
+			resolution_params.frameGenerationNumGeneratedFrames = fg_req;
+		}
+		else
+		{
+			resolution_params.enableFrameGeneration             = false;
+			resolution_params.frameGenerationNumGeneratedFrames = 1;
+		}
 
 		if( rt_cvars.rt_upscale_quality && RT_CVAR_TO_INT32( rt_upscale_quality ) == 1 )
 		{

@@ -1445,9 +1445,10 @@ static void GL_InitCommands( void )
 
     CVAR_DEF_T( _rt_fsr3_available,			"0",	"internal variable; for menu" )
     CVAR_DEF_T( _rt_dlss_available,			"0",	"internal variable; for menu" )
-    CVAR_DEF_T( rt_framegen,				"1",	"enable Frame Generation" )
+    CVAR_DEF_T( rt_framegen,				"1",	"Frame Generation mode (0: off, 1: 2x, 2: 3x, 3: 4x)" )
     CVAR_DEF_T( _rt_framegen_available,		"0",	"internal variable; for menu" )
     CVAR_DEF_T( _rt_dlss_framegen_available,	"0",	"internal variable; for menu" )
+    CVAR_DEF_T( _rt_dlss_framegen_max,		"0",	"internal variable; for menu" )
     CVAR_DEF_T( _rt_capture_target,			"0",	"0 - final, 1 - bloom, 2 - volumetric, 3 - denoiser" )
 
 	// clang-format on
@@ -1645,16 +1646,20 @@ qboolean R_Init( void )
 		gEngfuncs.Cvar_SetValue(
 			"_rt_dlss_framegen_available",
 			rgUtilIsDlssgAvailable( rg_instance ) ? 1.0f : 0.0f );
+		gEngfuncs.Cvar_SetValue(
+			"_rt_dlss_framegen_max",
+			( float )rgUtilGetDlssgMaxGeneratedFrames( rg_instance ) );
 
 #ifdef _WIN32
-		gEngfuncs.Con_Printf( "Ray tracing upscaling: FSR4=%s, DLSS=%s, FrameGen=%s, DLSS-FG=%s\n",
+		gEngfuncs.Con_Printf( "Ray tracing upscaling: FSR4=%s, DLSS=%s, FrameGen=%s, DLSS-FG=%s (max %ux)\n",
 #else
-		gEngfuncs.Con_Printf( "Ray tracing upscaling: FSR3=%s, DLSS=%s, FrameGen=%s, DLSS-FG=%s\n",
+		gEngfuncs.Con_Printf( "Ray tracing upscaling: FSR3=%s, DLSS=%s, FrameGen=%s, DLSS-FG=%s (max %ux)\n",
 #endif
 			RT_CVAR_TO_BOOL( _rt_fsr3_available ) ? "available" : "unavailable",
 			RT_CVAR_TO_BOOL( _rt_dlss_available ) ? "available" : "unavailable",
 			RT_CVAR_TO_BOOL( _rt_framegen_available ) ? "available" : "unavailable",
-			RT_CVAR_TO_BOOL( _rt_dlss_framegen_available ) ? "available" : "unavailable" );
+			RT_CVAR_TO_BOOL( _rt_dlss_framegen_available ) ? "available" : "unavailable",
+			rgUtilGetDlssgMaxGeneratedFrames( rg_instance ) + 1u );
 
 		{
 			const rt_state_t nullstate = {
@@ -2860,6 +2865,7 @@ static void FlushBatch( void )
 static qboolean rt_raster_additive = false;
 static qboolean rt_raster_blend    = false;
 static qboolean rt_alphatest       = false;
+static qboolean rt_texture_2d      = true;
 
 static void TryBeginBatch_Finalize( rt_batchtype_t             newtype,
 									const RgMeshInfo*          newmesh,
@@ -2915,7 +2921,7 @@ static void TryBeginBatch( RgUtilImScratchTopology glbegin_topology )
 			.primitiveIndexInMesh = 0,
 			.flags                = ( rt_raster_blend ? RG_MESH_PRIMITIVE_TRANSLUCENT : 0 ) |
 									( rt_alphatest ? RG_MESH_PRIMITIVE_ALPHA_TESTED : 0 ),
-			.pTextureName = rt_state.curTexture2DName,
+			.pTextureName = rt_texture_2d ? rt_state.curTexture2DName : NULL,
 			.textureFrame = 0,
 			.color        = rgUtilPackColorByte4D( 255, 255, 255, 255 ),
             .emissive     = rt_raster_blend && rt_raster_additive
@@ -2949,7 +2955,7 @@ static void TryBeginBatch( RgUtilImScratchTopology glbegin_topology )
 			.flags                = ( rt_raster_blend ? RG_MESH_PRIMITIVE_TRANSLUCENT : 0 ) |
 									( rt_alphatest ? RG_MESH_PRIMITIVE_ALPHA_TESTED : 0 ) |
 									( rt_state.curIsSky ? RG_MESH_PRIMITIVE_SKY : 0 ),
-			.pTextureName = rt_state.curTexture2DName,
+			.pTextureName = rt_texture_2d ? rt_state.curTexture2DName : NULL,
 			.textureFrame = 0,
 			.color        = rgUtilPackColorByte4D( 255, 255, 255, 255 ),
             .emissive     = ( ( rt_raster_blend && rt_state.curIsBeam ) || ( rt_state.curTexture2DName && strstr( rt_state.curTexture2DName, "muzzleflash" ) != NULL ) )
@@ -3168,6 +3174,7 @@ void pglEnable( GLenum cap )
 	{
 		case GL_BLEND: rt_raster_blend = true; break;
 		case GL_ALPHA_TEST: rt_alphatest = true; break;
+		case GL_TEXTURE_2D: rt_texture_2d = true; break;
 		default: break;
 	}
 }
@@ -3178,6 +3185,7 @@ void pglDisable( GLenum cap )
 	{
 		case GL_BLEND: rt_raster_blend = false; break;
 		case GL_ALPHA_TEST: rt_alphatest = false; break;
+		case GL_TEXTURE_2D: rt_texture_2d = false; break;
 		default: break;
 	}
 }
