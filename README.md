@@ -1,3 +1,4 @@
+
 <div align="center">
 
 # Xash-RT Improved
@@ -61,3 +62,17 @@ Before opening an issue, ensure your problem is not already listed and follows t
    * **Context:** Steps to reproduce or what you were doing when the crash occurred.
 
 > If you are unsure whether your problem qualifies as a bug or need setup help, ask on the [Discord server](https://discord.com/invite/6ueFjD6UTy) instead of opening an issue.
+---
+## Contributing
+Anybody that wants to contribute is free to create a pull request/issue.
+#### AI use
+AI use is fine, however please avoid repeated slop pull requests such as these:
+- *reformat entire codebase for no reason*
+- _add useless thing to readme_
+-  _fix 1 typo in a comment_
+- _add obvious comments explaining what every line does_
+- _refactor working code into 10 abstraction layers_
+- _unsolicited lint/style sweeps_
+
+There also is an AGENTS.md file provided in the root of the repository to allow your AI to adhere to the repository standards.
+**Rule of thumb: If it ain't broke, don't fix it.**
