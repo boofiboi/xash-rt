@@ -32,12 +32,11 @@ This is a heavily modified ray-traced Half-Life 1 engine combining:
 - **SDL2 Location**: `SDL2_VC` in root of `xash-rt` (or specify via `-s <path>`)
 - **Configure Command**:
   ```powershell
-  cd C:\Users\David\Xash-Stable\xash-rt
   python waf configure --enable-raytracing -8 --enable-lto --enable-poly-opt -T Release
   ```
 - **xash-rt Build**: `python waf build` (or `python waf --targets=ref_gl build` for renderer only)
 - **RayTracedGL1 Shaders**: Run `python GenerateShaders.py` inside `RayTracedGL1/Source/Shaders/`
-- **RayTracedGL1 Build**: Run `& "C:/Program Files/Microsoft Visual Studio/18/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe" --build Build/x64-Release --config Release --parallel` inside `RayTracedGL1/`
+- **RayTracedGL1 Build**: Run `cmake.exe" --build Build/x64-Release --config Release --parallel` inside `RayTracedGL1/`
 - **Submodules**: `3rdparty/mainui` is a custom fork (`https://github.com/boofiboi/mainui`) and must remain pinned to the user's fork
 - **Ray Tracing Studio Models**: Under `XASH_RAYTRACING`, `r_studio_drawelements` must remain disabled (0) so studio models use immediate-mode geometry interception
 
@@ -164,11 +163,13 @@ This is a heavily modified ray-traced Half-Life 1 engine combining:
 - Targets like `--targets=ref_gl` to build only the renderer DLL
 
 **RayTracedGL1 CMake**:
-- Requires FSR3 SDK manually extracted to `Source/FSR3` (not in repo)
+- Requires FSR4 SDK manually extracted to `Source/FSR3` (not in repo)
+- Requires DLSS streamline SDK to be extracted
 - CMake options: `RG_WITH_NRD=ON`, `RG_WITH_AMD_FSR3=ON`, `RG_WITH_SHADERS=ON`
 - Shader compilation happens during CMake build via `GenerateShaders.py`
 - AVX2 build for performance
 - Output: `RayTracedGL1.dll`, `NRI.dll`, `amd_fidelityfx_vk.dll`, shader `.spv` files
+- Make sure to review all CMake options required to compile for the host machine.
 
 ### Performance Considerations
 - ReSTIR/ReSTIR GI for light sampling reuse across frames
