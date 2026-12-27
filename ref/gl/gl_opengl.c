@@ -1335,7 +1335,7 @@ static void GL_InitCommands( void )
 	CVAR_DEF_T( rt_upscale_quality,			"0",	"0 - off, 1 - native aa, 2 - quality, 3 - balanced, 4 - perf, 5 - ultra perf" )
 	CVAR_DEF_T( rt_sharpen,					"0",	"image sharpening" )
 
-	CVAR_DEF_T( rt_denoiser,				"0",	"0 - ReBLUR, 1 - RELAX" )
+	CVAR_DEF_T( rt_denoiser,				"1",	"0 - ReBLUR, 1 - RELAX" )
     CVAR_DEF_T( rt_shadowrays,				"2",	"max depth of shadow ray casts" )
 	CVAR_DEF_T( rt_indir2bounces,			"1",	"2 bounces for indirect" )
 
@@ -1414,7 +1414,7 @@ static void GL_InitCommands( void )
 	CVAR_DEF_T( rt_me_water_density,		"1",	"water absorption density multiplier; 0 - crystal clear" )
 
 	CVAR_DEF_T( rt_bloom,					"1",	"enable bloom" )
-	CVAR_DEF_T( rt_bloom_intensity,			"0.2",	"bloom intensity" )
+	CVAR_DEF_T( rt_bloom_intensity,			"0.05",	"bloom intensity" )
 	CVAR_DEF_T( rt_bloom_threshold,			"4",	"bloom threshold" )
 	CVAR_DEF_T( rt_bloom_emis_mult,			"9",	"bloom multiplier for emissive" )
     CVAR_DEF_T( rt_bloom_dirt,				"2",	"lens dirt intensity" )
