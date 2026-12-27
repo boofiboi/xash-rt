@@ -1348,11 +1348,11 @@ static void GL_InitCommands( void )
 	CVAR_DEF_T( rt_emis_hologram,			"0.2",	"" )
 
 	CVAR_DEF_T( rt_tnmp_ev100_min,			"2.0",	"min brightness for auto-exposure" )
-    CVAR_DEF_T( rt_tnmp_ev100_max,			"7.7",	"max brightness for auto-exposure" )
+    CVAR_DEF_T( rt_tnmp_ev100_max,			"6.7",	"max brightness for auto-exposure" ) // SIX SEVEN!!!!!!
     CVAR_DEF_T( rt_tnmp_saturation_r,		"0",	"-1 desaturate, +1 over saturate" )
     CVAR_DEF_T( rt_tnmp_saturation_g,		"0",	"-1 desaturate, +1 over saturate" )
     CVAR_DEF_T( rt_tnmp_saturation_b,		"0",	"-1 desaturate, +1 over saturate" )
-    CVAR_DEF_T( rt_tnmp_crosstalk_r,		"1",	"set one channel to 1.0, others to <= 1.0" )
+    CVAR_DEF_T( rt_tnmp_crosstalk_r,		"0.75",	"set one channel to 1.0, others to <= 1.0" )
     CVAR_DEF_T( rt_tnmp_crosstalk_g,		"1",	"set one channel to 1.0, others to <= 1.0" )
     CVAR_DEF_T( rt_tnmp_crosstalk_b,		"1",	"set one channel to 1.0, others to <= 1.0" )
 
