@@ -307,9 +307,9 @@ void RT_ParseStaticLightEntities()
 
                 if( has_info )
                 {
-                    float r = powf( bound( 0.0f, light.raw_rgb[ 0 ] / 255.0f, 1.0f ), 2.2f );
-                    float g = powf( bound( 0.0f, light.raw_rgb[ 1 ] / 255.0f, 1.0f ), 2.2f );
-                    float b = powf( bound( 0.0f, light.raw_rgb[ 2 ] / 255.0f, 1.0f ), 2.2f );
+                    float r = bound( 0.0f, light.raw_rgb[ 0 ] / 255.0f, 1.0f );
+                    float g = bound( 0.0f, light.raw_rgb[ 1 ] / 255.0f, 1.0f );
+                    float b = bound( 0.0f, light.raw_rgb[ 2 ] / 255.0f, 1.0f );
                     RgColor4DPacked32 sun_pcolor = rgUtilPackColorFloat4D( r, g, b, 1.0f );
 
                     float sun_intensity = light.raw_scale <= 255.0f
