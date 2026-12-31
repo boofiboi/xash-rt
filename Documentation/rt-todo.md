@@ -21,6 +21,7 @@ Tasks for **Xash-RT Improved** and **RayTracedGL1**, ordered roughly by priority
 * [x] **Half-Life: ReSrced support:** Will ship an extra archive containing it as I've gotten permission to do so.
 * [ ] **Volumetric/Voxelized smoke:** On explosion/gunfire, emit smoke that reacts to lighting to "show off" the RT.
 * [ ] **FSR4 MFG + Unlocker:** The Xbox game runner PengVIn has a really cool FSR4 MFG hack + FSR4 FG on AMD GPU's older than RDNA 4. <br>*i want it in xash-rt.* **i need it in xash-rt.**
+* [ ] **Intel XeSS U+FG:** Rounds out the project nicely for all 3 major GPU manufacturers (I am NOT doing an Android/iOS/MacOS build 😉)
 * [ ] **Proper Bumpmap, POM and PBR support:** Engine is lacking in this department (Per [#9](https://github.com/boofiboi/xash-rt/issues/9))
 * [x] **RTGL1 Devmode Toggle / Build Target:** Replace the current devmode toggle with a proper cvar, launch argument, or separate non-dev build target to strip dev overhead and recover FPS.
 * [ ] **Installation Manager & Launcher:** Build a lightweight .NET or Electron launcher to handle installation, updates, and compatibility notes.
