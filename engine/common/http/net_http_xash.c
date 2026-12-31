@@ -115,7 +115,7 @@ typedef struct httpserver_s
 {
 	char host[256];
 	int port;
-	char path[MAX_SYSPATH];
+	char path[2048];
 	qboolean secure;
 	qboolean resolved;
 	struct sockaddr_storage addr;
@@ -160,7 +160,16 @@ typedef struct httpfile_s
 	size_t   mem_cap;
 	http_memory_cb_t mem_cb;
 	void    *mem_user;
-	char     url[1024];
+	char     url[2048];
+
+	qboolean ext_mode;
+	FILE    *ext_file;
+	char     ext_dest[MAX_SYSPATH];
+	int64_t  ext_downloaded;
+	int64_t  ext_total;
+	http_file_progress_cb_t ext_progress_cb;
+	http_file_done_cb_t     ext_done_cb;
+	void    *ext_user;
 
 	char query_backup[1024];
 
@@ -240,6 +249,12 @@ static void HTTP_FreeFile( httpfile_t *file, qboolean error )
 		file->buf = NULL;
 	}
 
+	if( file->ext_file )
+	{
+		fclose( file->ext_file );
+		file->ext_file = NULL;
+	}
+
 	if( file->to_memory )
 	{
 		if( file->mem_cb )
@@ -259,6 +274,25 @@ static void HTTP_FreeFile( httpfile_t *file, qboolean error )
 
 		file->pfn_process = HTTP_FileFree;
 		file->success = !error;
+		return;
+	}
+
+	if( file->ext_mode )
+	{
+		http_file_done_cb_t cb = file->ext_done_cb;
+		file->ext_done_cb = NULL;
+
+		if( file->own_server && file->server )
+		{
+			Mem_Free( file->server );
+			file->server = NULL;
+		}
+
+		file->pfn_process = HTTP_FileFree;
+		file->success = !error;
+
+		if( cb )
+			cb( file->url, !error, file->ext_user );
 		return;
 	}
 
@@ -432,7 +466,7 @@ static int HTTP_FilePrepareRequest( httpfile_t *file )
 
 	const char *path_suffix = file->url_in_server ? "" : file->path;
 
-	if( file->to_memory )
+	if( file->to_memory || file->ext_mode )
 	{
 		file->query_length = Q_snprintf( file->buf, MAX_HTTP_BUFFER_SIZE + 1,
 			"GET %s%s HTTP/1.1\r\n"
@@ -896,7 +930,7 @@ static int HTTP_FileSaveReceivedData( httpfile_t *file, int pos, int length )
 					file->pfn_process = HTTP_FileDecompress;
 					return 1;
 				}
-				else if( file->to_memory )
+				else if( file->to_memory || file->ext_mode )
 				{
 					HTTP_FreeFile( file, false );
 					return 1;
@@ -975,6 +1009,19 @@ static int HTTP_FileSaveReceivedData( httpfile_t *file, int pos, int length )
 			file->mem_size += len_to_write;
 			ret = len_to_write;
 		}
+		else if( file->ext_mode )
+		{
+			ret = (int)fwrite( &file->buf[pos], 1, len_to_write, file->ext_file );
+			if( ret != len_to_write )
+			{
+				Con_Printf( S_ERROR "write failed for %s!\n", file->ext_dest );
+				HTTP_FreeFile( file, true );
+				return 0;
+			}
+			file->ext_downloaded += ret;
+			if( file->ext_progress_cb )
+				file->ext_progress_cb( file->ext_downloaded, file->ext_total, file->ext_user );
+		}
 		else
 		{
 			ret = FS_Write( file->file, &file->buf[pos], len_to_write );
@@ -1005,6 +1052,29 @@ HTTP_ProcessStream
 process incoming data
 ===================
 */
+static char *HTTP_FindHeader( char *headers, const char *name )
+{
+	size_t nlen = Q_strlen( name );
+	char *p = headers;
+
+	while( p && *p )
+	{
+		char *nl = Q_strchr( p, '\n' );
+		if( !nl )
+			break;
+		p = nl + 1;
+		if( !Q_strnicmp( p, name, nlen ) && p[nlen] == ':' )
+		{
+			p += nlen + 1;
+			while( *p == ' ' || *p == '\t' )
+				p++;
+			return p;
+		}
+	}
+
+	return NULL;
+}
+
 static int HTTP_FileProcessStream( httpfile_t *curfile )
 {
 	char buf[MAX_HTTP_BUFFER_SIZE + 1];
@@ -1062,14 +1132,10 @@ static int HTTP_FileProcessStream( httpfile_t *curfile )
 				{
 					if( num == 301 || num == 302 || num == 303 || num == 307 || num == 308 )
 					{
-						char *loc = Q_stristr( curfile->buf, "Location:" );
+						char *loc = HTTP_FindHeader( curfile->buf, "Location" );
 
 						if( loc )
 						{
-							loc += sizeof( "Location:" ) - 1;
-							while( *loc == ' ' || *loc == '\t' )
-								loc++;
-
 							char *eol = Q_strchr( loc, '\r' );
 							if( !eol ) eol = Q_strchr( loc, '\n' );
 							if( eol ) *eol = 0;
@@ -1099,15 +1165,12 @@ static int HTTP_FileProcessStream( httpfile_t *curfile )
 					return 0;
 				}
 
-				char *content_encoding = Q_stristr( curfile->buf, "Content-Encoding" );
-				if( content_encoding ) // fetch compressed status
+				char *content_encoding = HTTP_FindHeader( curfile->buf, "Content-Encoding" );
+				if( content_encoding )
 				{
-					content_encoding += sizeof( "Content-Encoding: " ) - 1;
-
-					if( curfile->to_memory )
+					if( curfile->to_memory || curfile->ext_mode )
 					{
-						// in-memory mode never advertises gzip and has no decompressor
-						Con_Printf( S_ERROR "%s: server sent Content-Encoding for an in-memory request\n", curfile->url );
+						Con_Printf( S_ERROR "%s: server sent Content-Encoding for a raw request\n", curfile->url );
 						HTTP_FreeFile( curfile, true );
 						return 0;
 					}
@@ -1123,31 +1186,44 @@ static int HTTP_FileProcessStream( httpfile_t *curfile )
 					}
 				}
 
-				if(( transfer_encoding = Q_stristr( curfile->buf, "Transfer-Encoding: chunked" )))
+				if( curfile->ext_mode )
+				{
+					char *content_type = HTTP_FindHeader( curfile->buf, "Content-Type" );
+					if( content_type && !Q_strnicmp( content_type, "text/html", 9 ))
+					{
+						Con_Printf( S_ERROR "%s: server returned HTML instead of file\n", curfile->url );
+						HTTP_FreeFile( curfile, true );
+						return 0;
+					}
+				}
+
+				if(( transfer_encoding = HTTP_FindHeader( curfile->buf, "Transfer-Encoding" )) && !Q_strnicmp( transfer_encoding, "chunked", 7 ))
 				{
 					curfile->size = -1;
 					curfile->chunked = true;
 
 					Con_Reportf( "HTTP: Got 200 OK! Chunked transfer encoding%s\n", curfile->compressed ? ", compressed" : "" );
 				}
-				else if(( content_length = Q_stristr( curfile->buf, "Content-Length: " ) ))
+				else if(( content_length = HTTP_FindHeader( curfile->buf, "Content-Length" )))
 				{
-					content_length += sizeof( "Content-Length: " ) - 1;
-					int size = Q_atoi( content_length );
+					int64_t size64 = strtoll( content_length, NULL, 10 );
+					int size = ( size64 > INT_MAX || size64 < 0 ) ? -1 : (int)size64;
 
-					Con_Reportf( "HTTP: Got 200 OK! File size is %d%s\n", size, curfile->compressed ? ", compressed" : "" );
+					Con_Reportf( "HTTP: Got 200 OK! File size is %lld%s\n", (long long)size64, curfile->compressed ? ", compressed" : "" );
 
-					if( !curfile->compressed )
+					if( !curfile->ext_mode && !curfile->compressed )
 					{
-						if( ( curfile->size != -1 ) && ( curfile->size != size )) // check size if specified, not used
+						if( ( curfile->size != -1 ) && ( curfile->size != size ))
 							Con_Reportf( S_WARN "Server reports wrong file size for %s!\n", curfile->path );
 					}
 
 					curfile->size = size;
+					if( curfile->ext_mode )
+						curfile->ext_total = size64;
 					curfile->header_size = 0;
 				}
 
-				if( curfile->size == -1 && !curfile->chunked )
+				if(( curfile->ext_mode ? ( curfile->ext_total <= 0 ) : ( curfile->size == -1 )) && !curfile->chunked )
 				{
 					// Usually fastdl's reports file size if link is correct
 					Con_Printf( S_ERROR "file size is unknown, refusing download!\n" );
@@ -1160,7 +1236,18 @@ static int HTTP_FileProcessStream( httpfile_t *curfile )
 
 				curfile->got_response = true; // got response, let's start download
 
-				if( !curfile->to_memory && !curfile->file )
+				if( curfile->ext_mode && !curfile->ext_file )
+				{
+					curfile->ext_file = fopen( curfile->ext_dest, "wb" );
+					if( !curfile->ext_file )
+					{
+						Con_Printf( S_ERROR "HTTP: cannot open %s!\n", curfile->ext_dest );
+						HTTP_FreeFile( curfile, true );
+						return 0;
+					}
+					curfile->ext_downloaded = 0;
+				}
+				else if( !curfile->to_memory && !curfile->ext_mode && !curfile->file )
 				{
 					char name[MAX_SYSPATH];
 
@@ -1209,7 +1296,21 @@ static int HTTP_FileProcessStream( httpfile_t *curfile )
 		}
 	}
 
-	if( curfile->size > 0 )
+	if( curfile->ext_mode )
+	{
+		if( curfile->ext_total > 0 )
+		{
+			http.progress += (float)((double)curfile->ext_downloaded / (double)curfile->ext_total );
+			http.progress_count++;
+
+			if( curfile->ext_downloaded >= curfile->ext_total )
+			{
+				HTTP_FreeFile( curfile, false );
+				return 0;
+			}
+		}
+	}
+	else if( curfile->size > 0 )
 	{
 		http.progress += (float)curfile->downloaded / curfile->size;
 		http.progress_count++;
@@ -1396,6 +1497,63 @@ qboolean HTTP_GetToMemory( const char *url, http_memory_cb_t cb, void *userdata 
 	return true;
 }
 
+void *HTTP_DownloadToPath( const char *url, const char *dest_path, http_file_progress_cb_t progress_cb, http_file_done_cb_t done_cb, void *userdata )
+{
+	if( !url || !dest_path || !dest_path[0] )
+		return NULL;
+
+	if( Q_strpbrk( url, "\r\n" ))
+	{
+		Con_Printf( S_ERROR "%s: refused, URL contains CRLF\n", __func__ );
+		return NULL;
+	}
+
+	httpserver_t *server = HTTP_ParseURL( url, true );
+
+	if( !server )
+	{
+		Con_Printf( S_ERROR "%s: \"%s\" is not a valid URL\n", __func__, url );
+		return NULL;
+	}
+
+	httpfile_t *httpfile = Mem_Calloc( http_mempool, sizeof( *httpfile ));
+
+	httpfile->size = -1;
+	httpfile->reported_size = -1;
+	httpfile->socket = -1;
+	httpfile->server = server;
+	httpfile->own_server = true;
+	httpfile->url_in_server = true;
+	httpfile->ext_mode = true;
+	httpfile->ext_progress_cb = progress_cb;
+	httpfile->ext_done_cb = done_cb;
+	httpfile->ext_user = userdata;
+	httpfile->pfn_process = HTTP_FileQueue;
+	Q_strncpy( httpfile->url, url, sizeof( httpfile->url ));
+	Q_strncpy( httpfile->ext_dest, dest_path, sizeof( httpfile->ext_dest ));
+
+	httpfile->next = http.first_file;
+	http.first_file = httpfile;
+
+	return httpfile;
+}
+
+void HTTP_CancelDownload( void *handle )
+{
+	if( !handle )
+		return;
+
+	for( httpfile_t *file = http.first_file; file; file = file->next )
+	{
+		if( file == (httpfile_t *)handle )
+		{
+			if( file->pfn_process != HTTP_FileFree )
+				HTTP_FreeFile( file, true );
+			return;
+		}
+	}
+}
+
 /*
 ===============
 HTTP_Download_f
@@ -1555,6 +1713,13 @@ static qboolean HTTP_FileRedirect( httpfile_t *file, const char *location )
 	{
 		g_fsapi.Seek( file->file, 0, SEEK_SET );
 	}
+	if( file->ext_file )
+	{
+		fclose( file->ext_file );
+		file->ext_file = NULL;
+	}
+	file->ext_downloaded = 0;
+	file->ext_total = 0;
 	file->mem_size = 0;
 	file->downloaded = 0;
 	file->lastchecksize = 0;
@@ -1567,7 +1732,7 @@ static qboolean HTTP_FileRedirect( httpfile_t *file, const char *location )
 	file->size = file->reported_size;
 
 	file->url_in_server = true;
-	if( file->to_memory )
+	if( file->to_memory || file->ext_mode )
 		Q_strncpy( file->url, location, sizeof( file->url ));
 
 	file->redirects_followed++;
@@ -1646,12 +1811,22 @@ static void HTTP_Clear_f( void )
 		if( file->buf )
 			Mem_Free( file->buf );
 
+		if( file->ext_file )
+			fclose( file->ext_file );
+
 		if( file->to_memory )
 		{
 			if( file->mem_cb )
 				file->mem_cb( file->url, false, NULL, 0, file->mem_user );
 			if( file->mem_data )
 				Mem_Free( file->mem_data );
+			if( file->own_server && file->server )
+				Mem_Free( file->server );
+		}
+		else if( file->ext_mode )
+		{
+			if( file->ext_done_cb )
+				file->ext_done_cb( file->url, false, file->ext_user );
 			if( file->own_server && file->server )
 				Mem_Free( file->server );
 		}

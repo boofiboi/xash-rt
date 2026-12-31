@@ -24,6 +24,9 @@ GNU General Public License for more details.
 #include <mbedtls/x509_crt.h>
 #include <mbedtls/debug.h>
 #include <mbedtls/error.h>
+#if XASH_WIN32
+#include <wincrypt.h>
+#endif
 
 extern poolhandle_t http_mempool;
 
@@ -96,6 +99,32 @@ static int HTTP_TlsBioRecv( void *ctx, unsigned char *buf, size_t len )
 
 static qboolean HTTP_TlsLoadCA( void )
 {
+#if XASH_WIN32
+	HCERTSTORE store = CertOpenSystemStoreA( 0, "ROOT" );
+	if( store )
+	{
+		PCCERT_CONTEXT ctx = NULL;
+		int loaded = 0;
+
+		while(( ctx = CertEnumCertificatesInStore( store, ctx )) != NULL )
+		{
+			if( ctx->dwCertEncodingType & X509_ASN_ENCODING )
+			{
+				if( mbedtls_x509_crt_parse_der( &g_tls.cacert, ctx->pbCertEncoded, ctx->cbCertEncoded ) == 0 )
+					loaded++;
+			}
+		}
+
+		CertCloseStore( store, 0 );
+
+		if( loaded > 0 )
+		{
+			Con_Reportf( "TLS: loaded %d CA certificate(s) from Windows ROOT store\n", loaded );
+			return true;
+		}
+	}
+#endif
+
 	const char *path = http_tls_cafile.string;
 	fs_offset_t len = 0;
 	byte *data = FS_LoadFile( path, &len, false );

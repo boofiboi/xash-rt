@@ -1,5 +1,8 @@
 
 #include "gl_local.h"
+#if XASH_RAYTRACING
+#include <stdio.h>
+#endif
 #if XASH_GL4ES
 #include "gl4es/include/gl4esinit.h"
 #include "gl4es/include/gl4eshint.h"
@@ -1572,6 +1575,22 @@ qboolean R_Init( void )
 		};
 #endif
 
+		const char *upscaled_folder = NULL;
+		cvar_t *cv_upscaled = gEngfuncs.pfnGetCvarPointer( "rt_upscaled_textures" );
+		if( cv_upscaled && cv_upscaled->value != 0.0f )
+		{
+			FILE *marker = fopen( "rt/mat_upscaled/.installed", "rb" );
+			if( marker )
+			{
+				fclose( marker );
+				upscaled_folder = "rt/mat_upscaled";
+			}
+			else
+			{
+				gEngfuncs.Con_Printf( S_WARN "rt_upscaled_textures is enabled but rt/mat_upscaled/.installed is missing\n" );
+			}
+		}
+
 		RgInstanceCreateInfo info = {
 			.pAppName = "Xash",
 			.pAppGUID = "986af412-bab4-4e44-a603-bfaf49e7ef4d",
@@ -1584,6 +1603,7 @@ qboolean R_Init( void )
 #endif
 
 			.pOverrideFolderPath = "rt/",
+			.pUpscaledTexturesFolderPath = upscaled_folder,
 
 			.pfnPrint = PrintMessage,
 #ifdef NDEBUG

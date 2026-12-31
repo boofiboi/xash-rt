@@ -77,3 +77,6 @@
 	path = 3rdparty/openssl
 	update = none
 	url = https://github.com/openssl/openssl
+[submodule "3rdparty/lzma/7zip"]
+	path = 3rdparty/lzma/7zip
+	url = https://github.com/ip7z/7zip.git

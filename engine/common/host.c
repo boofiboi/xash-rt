@@ -32,6 +32,8 @@ GNU General Public License for more details.
 #include "protocol.h"
 #include "mod_local.h"
 #include "xash3d_mathlib.h"
+#include "cl_updater.h"
+#include "cl_texpack.h"
 #include "input.h"
 #include "enginefeatures.h"
 #include "render_api.h"	// decallist_t
@@ -673,6 +675,8 @@ void Host_Frame( double time )
 	Host_ServerFrame (); // server frame
 	Host_ClientFrame (); // client frame
 	HTTP_Run();			 // both server and client
+	CL_UpdaterFrame();
+	CL_TexPackFrame();
 	XRcon_Frame();
 
 	host.framecount++;
@@ -1266,6 +1270,7 @@ int EXPORT Host_Main( int argc, char **argv, const char *progname, int bChangeGa
 	CL_Init();
 
 	HTTP_Init();
+	CL_UpdaterInit();
 	SoundList_Init();
 
 	if( Host_IsDedicated( ))
@@ -1416,6 +1421,8 @@ void Host_ShutdownWithReason( const char *reason )
 	Mod_Shutdown();
 	XRcon_Shutdown();
 	NET_Shutdown();
+	CL_UpdaterShutdown();
+	CL_TexPackShutdown();
 	HTTP_Shutdown();
 	Host_FreeCommon();
 	Platform_Shutdown();

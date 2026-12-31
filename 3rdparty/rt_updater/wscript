@@ -1,0 +1,18 @@
+def options(opt):
+	pass
+
+def configure(conf):
+	pass
+
+def build(bld):
+	if bld.env.DEST_OS != 'win32':
+		return
+
+	bld.program(
+		source = ['rt_updater.c'],
+		target = 'rt_updater',
+		includes = ['../miniz'],
+		use = ['USER32', 'SHELL32'],
+		subsystem = bld.env.MSVC_SUBSYSTEM,
+		install_path = bld.env.BINDIR,
+	)

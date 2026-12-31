@@ -18,6 +18,7 @@ GNU General Public License for more details.
 #include "client.h"
 #include "net_encode.h"
 #include "cl_tent.h"
+#include "cl_texpack.h"
 #include "input.h"
 #include "vgui_draw.h"
 #include "library.h"
@@ -4234,6 +4235,7 @@ void CL_Init( void )
 
 	CL_InitLocal();
 
+	CL_TexPackInit();
 	VID_Init();	// init video
 
 	// unreliable buffer. unsed for unreliable commands and voice stream

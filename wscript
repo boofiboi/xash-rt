@@ -151,6 +151,8 @@ SUBDIRS = [
 	Subproject('3rdparty/MultiEmulator',lambda x: x.env.CLIENT),
 	Subproject('stub/client',           lambda x: x.env.CLIENT),
 	Subproject('game_launch',           lambda x: x.env.LAUNCHER and not x.env.SAILFISH),
+	Subproject('3rdparty/rt_updater',   lambda x: x.env.CLIENT and x.env.RAYTRACING and x.env.DEST_OS == 'win32'),
+	Subproject('3rdparty/lzma',         lambda x: x.env.CLIENT and x.env.RAYTRACING),
 	Subproject('sailfish',              lambda x: x.env.CLIENT and x.env.SAILFISH),
 	Subproject('engine'), # keep latest for static linking
 
@@ -643,7 +645,7 @@ def configure(conf):
 		# Don't check them more than once, to save time
 		# Usually, they are always available
 		# but we need them in uselib
-		a = [ 'user32', 'shell32', 'gdi32', 'advapi32', 'dbghelp', 'psapi', 'ws2_32', 'bcrypt' ]
+		a = [ 'user32', 'shell32', 'gdi32', 'advapi32', 'dbghelp', 'psapi', 'ws2_32', 'bcrypt', 'crypt32' ]
 		if conf.env.MSVC_WINE:
 			# no LIBPATH under msvc-wine, the wrapper resolves libraries itself
 			for i in a:

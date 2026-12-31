@@ -220,7 +220,7 @@ def build(bld):
 		source += ['platform/misc/lib_static.c']
 
 	if bld.env.DEST_OS == 'win32':
-		libs += ['USER32', 'SHELL32', 'GDI32', 'ADVAPI32', 'DBGHELP', 'PSAPI', 'WS2_32']
+		libs += ['USER32', 'SHELL32', 'GDI32', 'ADVAPI32', 'DBGHELP', 'PSAPI', 'WS2_32', 'CRYPT32']
 		if bld.env.DEST_SIZEOF_VOID_P > 4:
 			libs += ['BCRYPT']
 	elif bld.env.DEST_OS == 'nswitch':
@@ -291,6 +291,12 @@ def build(bld):
 		defines = []
 		if bld.env.RAYTRACING:
 			defines += ['XASH_RAYTRACING=1']
+			try:
+				import subprocess
+				rt_ver = subprocess.check_output(['git', 'describe', '--tags', '--always'], cwd=bld.srcnode.abspath()).decode().strip()
+			except Exception:
+				rt_ver = '0.0.0'
+			defines += ['XASH_RT_VERSION=\"%s\"' % rt_ver]
 		if bld.env.XASH_SDL:
 			libs += ['SDL%d' % bld.env.XASH_SDL]
 			source += bld.path.ant_glob(['platform/sdl%d/*.c' % bld.env.XASH_SDL])
@@ -312,6 +318,8 @@ def build(bld):
 		if not bld.env.DEDICATED:
 			source += bld.path.ant_glob('client/**/*.c')
 			libs += ['bzip2', 'mpg123', 'MultiEmulator', 'opus', 'opusfile', 'vorbis', 'vorbisfile']
+			if bld.env.RAYTRACING:
+				libs += ['lzma7z']
 
 			if bld.env.SAILFISH:
 				source += bld.path.ant_glob('platform/sailfish/*.c')

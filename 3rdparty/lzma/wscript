@@ -1,0 +1,28 @@
+def options(opt):
+	pass
+
+def configure(conf):
+	if not conf.path.find_dir('7zip/C'):
+		conf.fatal('Can\'t find 7zip submodule. Run `git submodule update --init --recursive`.')
+
+def build(bld):
+	source = [
+		'7zip/C/7zAlloc.c',
+		'7zip/C/7zArcIn.c',
+		'7zip/C/7zBuf.c',
+		'7zip/C/7zCrc.c',
+		'7zip/C/7zCrcOpt.c',
+		'7zip/C/7zDec.c',
+		'7zip/C/7zStream.c',
+		'7zip/C/Bcj2.c',
+		'7zip/C/CpuArch.c',
+		'7zip/C/Lzma2Dec.c',
+		'7zip/C/LzmaDec.c',
+	]
+	bld.stlib(
+		source = source,
+		target = 'lzma7z',
+		defines = ['Z7_NO_METHODS_FILTERS'],
+		includes = ['7zip/C'],
+		export_includes = '7zip/C',
+	)

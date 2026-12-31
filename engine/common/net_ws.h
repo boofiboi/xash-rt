@@ -103,4 +103,9 @@ void HTTP_Run( void );
 typedef void ( *http_memory_cb_t )( const char *url, qboolean success, const byte *data, size_t size, void *userdata );
 qboolean HTTP_GetToMemory( const char *url, http_memory_cb_t cb, void *userdata );
 
+typedef void ( *http_file_progress_cb_t )( int64_t downloaded, int64_t total, void *userdata );
+typedef void ( *http_file_done_cb_t )( const char *url, qboolean success, void *userdata );
+void *HTTP_DownloadToPath( const char *url, const char *dest_path, http_file_progress_cb_t progress_cb, http_file_done_cb_t done_cb, void *userdata );
+void HTTP_CancelDownload( void *handle );
+
 #endif//NET_WS_H
