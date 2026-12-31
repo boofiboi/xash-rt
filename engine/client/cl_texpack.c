@@ -30,7 +30,7 @@
 #include "7zCrc.h"
 #include "Lzma2Dec.h"
 
-#define RT_TEXPACK_URL "https://drive.usercontent.google.com/download?id=1Zpvk4dalmzlVrpK_xk0g_wVvKZNFkgR-&export=download&confirm=t"
+#define RT_TEXPACK_URL "https://github.com/boofiboi/xash-rt/releases/download/v1.3.0/Half-Life-ReSrced-RT.7z"
 #define RT_TEXPACK_EST_BYTES ((int64_t)214939194LL)
 #define RT_TEXPACK_MIN_FREE_BYTES ((uint64_t)2684354560ULL)
 #define RT_TEXPACK_MARKER "resrced-v1\n"
