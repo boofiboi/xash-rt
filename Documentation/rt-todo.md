@@ -17,8 +17,9 @@ Tasks for **Xash-RT Improved** and **RayTracedGL1**, ordered roughly by priority
 * [x] **Quake/VRAD Polygon Light Estimation:** Find a reliable method to infer light sources from compiled BSP VRAD data (since BSP files strip original light entities) to automate gLTF scene generation for unmapped levels.
 
 ### Engine, Tooling & Scene Overhauls
-* [ ] **Intel support:** Intel GPU users cannot play because the engine keeps trying to load DLSS on Intel (duh)
-* [ ] **Half-Life: ReSrced support:** I've already contacted the creator about him using Xash + including ReSrced in xash-rt. Could also be an issue on our side.
+* [x] **Intel support:** Intel GPU users could not play because of a missing Vulkan extension in the Intel drivers.
+* [x] **Half-Life: ReSrced support:** Will ship an extra archive containing it as I've gotten permission to do so.
+* [ ] **Volumetric/Voxelized smoke:** On explosion/gunfire, emit smoke that reacts to lighting to "show off" the RT.
 * [ ] **FSR4 MFG + Unlocker:** The Xbox game runner PengVIn has a really cool FSR4 MFG hack + FSR4 FG on AMD GPU's older than RDNA 4. <br>*i want it in xash-rt.* **i need it in xash-rt.**
 * [ ] **Proper Bumpmap, POM and PBR support:** Engine is lacking in this department (Per [#9](https://github.com/boofiboi/xash-rt/issues/9))
 * [x] **RTGL1 Devmode Toggle / Build Target:** Replace the current devmode toggle with a proper cvar, launch argument, or separate non-dev build target to strip dev overhead and recover FPS.
