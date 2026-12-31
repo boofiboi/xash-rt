@@ -896,6 +896,7 @@ typedef struct rt_state_s
 	int			curBrushSurface;
 	qboolean	curBrushSurfaceIsSky;
 	qboolean	curBrushSurfaceIsWater;
+	qboolean	curBrushSurfaceIsWaterStill;
 	qboolean	curBrushSurfaceIsAnimated;
 
 	uint64_t	flashlight_uniqueid;

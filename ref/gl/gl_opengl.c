@@ -1411,7 +1411,7 @@ static void GL_InitCommands( void )
 	CVAR_DEF_T( rt_me_water_r,				"200",	"water color Red; set by rt_me_water" )
 	CVAR_DEF_T( rt_me_water_g,				"205",	"water color Green; set by rt_me_water" )
 	CVAR_DEF_T( rt_me_water_b,				"210",	"water color Blue; set by rt_me_water" )
-	CVAR_DEF_T( rt_me_water_density,		"1",	"water absorption density multiplier; 0 - crystal clear" )
+	CVAR_DEF_T( rt_me_water_density,		"0.5",	"water absorption per meter; 0 clear, 0.25 pool, 0.5 river, 1 canal, 2+ thick" )
 
 	CVAR_DEF_T( rt_bloom,					"1",	"enable bloom" )
 	CVAR_DEF_T( rt_bloom_intensity,			"0.05",	"bloom intensity" )
@@ -1680,6 +1680,7 @@ qboolean R_Init( void )
 				.curBrushSurface           = -1,
 				.curBrushSurfaceIsSky      = false,
 				.curBrushSurfaceIsWater    = false,
+				.curBrushSurfaceIsWaterStill = false,
 				.curBrushSurfaceIsAnimated = false,
 
 				.flashlight_uniqueid = 0,
@@ -3062,6 +3063,7 @@ static void TryBeginBatch( RgUtilImScratchTopology glbegin_topology )
 			.flags                = ( rt_alphatest ? RG_MESH_PRIMITIVE_ALPHA_TESTED : 0 ) |
 									( rt_raster_blend ? RG_MESH_PRIMITIVE_TRANSLUCENT : 0 ) |
 									( rt_state.curBrushSurfaceIsWater ? RG_MESH_PRIMITIVE_WATER : 0 ) |
+									( rt_state.curBrushSurfaceIsWaterStill ? RG_MESH_PRIMITIVE_WATER_STILL : 0 ) |
 									( rt_state.curBrushSurfaceIsSky ? RG_MESH_PRIMITIVE_SKY_VISIBILITY : 0 ),
 			.pTextureName         = rt_state.curTexture2DName,
 			.textureFrame         = 0,

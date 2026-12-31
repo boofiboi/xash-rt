@@ -1846,23 +1846,25 @@ void R_EndFrame( void )
 		};
 
 		int viewcontents = CONTENTS_EMPTY;
+		cl_entity_t *waterEnt = NULL;
+		mleaf_t *waterLeaf = NULL;
 		if( ENGINE_GET_PARM( PARM_CONNSTATE ) == ca_active && FBitSet( RI.rvp.flags, RF_DRAW_WORLD ) && WORLDMODEL )
 		{
-			cl_entity_t *waterEnt = gEngfuncs.CL_GetWaterEntity( RI.rvp.vieworigin );
+			waterEnt = gEngfuncs.CL_GetWaterEntity( RI.rvp.vieworigin );
 			if( waterEnt && waterEnt->model && waterEnt->model->type == mod_brush && waterEnt->curstate.skin < 0 )
 			{
 				viewcontents = waterEnt->curstate.skin;
 			}
 			else
 			{
-				mleaf_t *leaf = RI.viewleaf;
-				if( !leaf && WORLDMODEL->nodes )
+				waterLeaf = RI.viewleaf;
+				if( !waterLeaf && WORLDMODEL->nodes )
 				{
-					leaf = gEngfuncs.Mod_PointInLeaf( RI.rvp.vieworigin, WORLDMODEL->nodes, WORLDMODEL );
+					waterLeaf = gEngfuncs.Mod_PointInLeaf( RI.rvp.vieworigin, WORLDMODEL->nodes, WORLDMODEL );
 				}
-				if( leaf )
+				if( waterLeaf )
 				{
-					viewcontents = leaf->contents;
+					viewcontents = waterLeaf->contents;
 				}
 			}
 		}
@@ -1875,6 +1877,35 @@ void R_EndFrame( void )
 		else if( viewcontents == CONTENTS_SLIME || viewcontents == CONTENTS_LAVA )
 		{
 			cameramedia = RG_MEDIA_TYPE_ACID;
+		}
+
+		const char *cameraWaterTextureName = NULL;
+		if( cameramedia == RG_MEDIA_TYPE_WATER && ENGINE_GET_PARM( PARM_CONNSTATE ) == ca_active && FBitSet( RI.rvp.flags, RF_DRAW_WORLD ) && WORLDMODEL )
+		{
+			if( waterEnt && waterEnt->model && waterEnt->model->type == mod_brush )
+			{
+				for( int i = 0; i < waterEnt->model->nummodelsurfaces; i++ )
+				{
+					msurface_t *surf = &waterEnt->model->surfaces[ waterEnt->model->firstmodelsurface + i ];
+					if( FBitSet( surf->flags, SURF_DRAWTURB ) && surf->texinfo && surf->texinfo->texture && surf->texinfo->texture->name[ 0 ] )
+					{
+						cameraWaterTextureName = surf->texinfo->texture->name;
+						break;
+					}
+				}
+			}
+			if( !cameraWaterTextureName && waterLeaf )
+			{
+				for( int i = 0; i < waterLeaf->nummarksurfaces; i++ )
+				{
+					msurface_t *surf = waterLeaf->firstmarksurface[ i ];
+					if( surf && FBitSet( surf->flags, SURF_DRAWTURB ) && surf->texinfo && surf->texinfo->texture && surf->texinfo->texture->name[ 0 ] )
+					{
+						cameraWaterTextureName = surf->texinfo->texture->name;
+						break;
+					}
+				}
+			}
 		}
 
 		RgDrawFrameReflectRefractParams refl_refr_params = {
@@ -1896,6 +1927,7 @@ void R_EndFrame( void )
 			.waterWaveTextureDerivativesMultiplier = 5,
 			.waterTextureAreaScale   = METRIC_TO_QUAKEUNIT( 1.0f ),
 			.portalNormalTwirl       = 0,
+			.pCameraWaterTextureName = cameraWaterTextureName,
 		};
 
 		RgDrawFrameSkyParams skyParams = {

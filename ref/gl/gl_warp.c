@@ -272,6 +272,7 @@ void R_AddSkyBoxSurface( msurface_t *fa )
 	rt_state.curBrushSurface           = ( int )( fa - surfbase );
 	rt_state.curBrushSurfaceIsSky      = true;
 	rt_state.curBrushSurfaceIsWater    = false;
+	rt_state.curBrushSurfaceIsWaterStill = false;
 	rt_state.curBrushSurfaceIsAnimated = false;
 	{
 		vec3_t faceNormal = RT_VEC3( fa->plane->normal );

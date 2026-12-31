@@ -562,9 +562,9 @@ static void R_NewMap( void )
 	}
 	else if( Q_strcmp( WORLDMODEL->name, "maps/c4a1.bsp" ) == 0 )
 	{
-		gEngfuncs.Cvar_Set( rt_cvars.rt_me_water_r->name, "2" );
-		gEngfuncs.Cvar_Set( rt_cvars.rt_me_water_g->name, "1" );
-		gEngfuncs.Cvar_Set( rt_cvars.rt_me_water_b->name, "2" );
+		gEngfuncs.Cvar_Set( rt_cvars.rt_me_water_r->name, "35" );
+		gEngfuncs.Cvar_Set( rt_cvars.rt_me_water_g->name, "20" );
+		gEngfuncs.Cvar_Set( rt_cvars.rt_me_water_b->name, "40" );
 	}
 	else
 	{

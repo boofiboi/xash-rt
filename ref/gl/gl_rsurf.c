@@ -983,6 +983,25 @@ EmitWaterPolys
 Does a water warp on the pre-fragmented glpoly_t chain
 =============
 */
+#if XASH_RAYTRACING
+static qboolean RT_IsPointInWater( const vec3_t pt )
+{
+	cl_entity_t *we = gEngfuncs.CL_GetWaterEntity( pt );
+	if( we && we->model && we->model->type == mod_brush && we->curstate.skin < 0 )
+	{
+		if( we->curstate.skin == CONTENTS_WATER || ( we->curstate.skin <= CONTENTS_CURRENT_0 && we->curstate.skin >= CONTENTS_CURRENT_DOWN ) )
+			return true;
+	}
+	if( WORLDMODEL && WORLDMODEL->nodes )
+	{
+		mleaf_t *leaf = gEngfuncs.Mod_PointInLeaf( pt, WORLDMODEL->nodes, WORLDMODEL );
+		if( leaf && ( leaf->contents == CONTENTS_WATER || ( leaf->contents <= CONTENTS_CURRENT_0 && leaf->contents >= CONTENTS_CURRENT_DOWN ) ) )
+			return true;
+	}
+	return false;
+}
+#endif
+
 static void EmitWaterPolys( msurface_t *warp, qboolean reverse, qboolean ripples )
 {
 	float	waveHeight;
@@ -1004,6 +1023,7 @@ static void EmitWaterPolys( msurface_t *warp, qboolean reverse, qboolean ripples
 	{
 		vec3_t faceNormal = RT_VEC3( warp->plane->normal );
 		VectorScale( faceNormal, FBitSet( warp->flags, SURF_PLANEBACK ) ? -1 : 1, faceNormal );
+		rt_state.curBrushSurfaceIsWaterStill = fabsf( faceNormal[ 2 ] ) < 0.5f;
 
 		pglNormal3fv( faceNormal );
 	}
@@ -1020,6 +1040,30 @@ static void EmitWaterPolys( msurface_t *warp, qboolean reverse, qboolean ripples
 	for( glpoly2_t *p = warp->polys; p; p = p->next )
 	{
 		float *v;
+
+#if XASH_RAYTRACING
+		if( rt_state.curBrushSurfaceIsWaterStill && p->numverts > 0 )
+		{
+			vec3_t center = { 0.0f, 0.0f, 0.0f };
+			for( int i = 0; i < p->numverts; i++ )
+			{
+				VectorAdd( center, p->verts[ i ], center );
+			}
+			VectorScale( center, 1.0f / ( float )p->numverts, center );
+			if( RI.currententity )
+				VectorAdd( center, RI.currententity->origin, center );
+
+			vec3_t faceNormal = RT_VEC3( warp->plane->normal );
+			VectorScale( faceNormal, FBitSet( warp->flags, SURF_PLANEBACK ) ? -1.0f : 1.0f, faceNormal );
+
+			vec3_t sideA, sideB;
+			VectorMA( center, 2.0f, faceNormal, sideA );
+			VectorMA( center, -2.0f, faceNormal, sideB );
+
+			if( RT_IsPointInWater( sideA ) && RT_IsPointInWater( sideB ) )
+				continue;
+		}
+#endif
 
 		if( reverse )
 			v = p->verts[0] + ( p->numverts - 1 ) * VERTEXSIZE;
@@ -1076,6 +1120,7 @@ static void EmitWaterPolys( msurface_t *warp, qboolean reverse, qboolean ripples
 #if XASH_RAYTRACING
 	rt_state.curBrushSurface        = -1;
 	rt_state.curBrushSurfaceIsWater = false;
+	rt_state.curBrushSurfaceIsWaterStill = false;
 	RT_BindLightmapTexture( 0 );
 #endif
 
@@ -1588,6 +1633,7 @@ static void R_RenderBrushPoly( msurface_t *fa, int cull_type )
 		rt_state.curBrushSurface           = ( int )( fa - surfbase );
 		rt_state.curBrushSurfaceIsSky      = true;
 		rt_state.curBrushSurfaceIsWater    = false;
+		rt_state.curBrushSurfaceIsWaterStill = false;
 		rt_state.curBrushSurfaceIsAnimated = false;
 		{
 			vec3_t faceNormal = RT_VEC3( fa->plane->normal );
@@ -1629,6 +1675,7 @@ static void R_RenderBrushPoly( msurface_t *fa, int cull_type )
 	const msurface_t* surfbase = RI.currentmodel->surfaces + RI.currentmodel->firstmodelsurface;
 	rt_state.curBrushSurface        = ( int )( fa - surfbase );
 	rt_state.curBrushSurfaceIsWater = false;
+	rt_state.curBrushSurfaceIsWaterStill = false;
 	{
 		texture_t *tex = fa->texinfo->texture;
 		rt_state.curBrushSurfaceIsAnimated =
@@ -1647,6 +1694,7 @@ static void R_RenderBrushPoly( msurface_t *fa, int cull_type )
 #if XASH_RAYTRACING
 	rt_state.curBrushSurface            = -1;
 	rt_state.curBrushSurfaceIsWater     = false;
+	rt_state.curBrushSurfaceIsWaterStill = false;
 	rt_state.curBrushSurfaceIsAnimated  = false;
 	RT_BindLightmapTexture( 0 );
 #endif
@@ -1922,11 +1970,13 @@ static int R_SortBrushModelSurfaces( cl_entity_t *e, model_t *clmodel, vec3_t mi
 
 		if( FBitSet( psurf->flags, SURF_DRAWTURB ) && !quake_compatible )
 		{
+#if !XASH_RAYTRACING
 			if( psurf->plane->type != PLANE_Z && !FBitSet( e->curstate.effects, EF_WATERSIDES ))
 				continue;
 
 			if( mins[2] + 1.0f >= psurf->plane->dist )
 				continue;
+#endif
 		}
 
 		int cull_type = R_CullSurface( psurf, &RI.frustum, RI.frustum.clipFlags );
