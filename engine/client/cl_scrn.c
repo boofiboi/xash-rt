@@ -471,7 +471,7 @@ void SCR_MakeScreenShot( void )
 SCR_DrawPlaque
 ================
 */
-static qboolean SCR_DrawPlaque( void )
+static void SCR_DrawPlaque( void )
 {
 	if(( cl_allow_levelshots.value && !cls.changelevel ) || cl.background )
 	{
@@ -479,11 +479,7 @@ static qboolean SCR_DrawPlaque( void )
 		ref.dllFuncs.GL_SetRenderMode( kRenderNormal );
 		ref.dllFuncs.R_DrawStretchPic( 0, 0, refState.width, refState.height, 0, 0, 1, 1, levelshot );
 		if( !cl.background ) CL_DrawHUD( CL_LOADING );
-
-		return true;
 	}
-
-	return false;
 }
 
 /*
@@ -671,7 +667,9 @@ text to the screen.
 */
 void SCR_UpdateScreen( void )
 {
-	qboolean screen_redraw = true; // assume screen has been redrawn
+	if( !cls.disable_screen && cls.changelevel && cls.changedemo && !cl.background &&
+		( cls.state == ca_connecting || cls.state == ca_connected || cls.state == ca_validate ))
+		return;
 
 	if( !V_PreRender( )) return;
 
@@ -683,7 +681,7 @@ void SCR_UpdateScreen( void )
 	case ca_connecting:
 	case ca_connected:
 	case ca_validate:
-		screen_redraw = SCR_DrawPlaque();
+		SCR_DrawPlaque();
 		break;
 	case ca_active:
 		Con_RunConsole ();
@@ -697,11 +695,7 @@ void SCR_UpdateScreen( void )
 		break;
 	}
 
-	// during changelevel we might have a few frames when we have nothing to draw
-	// (assuming levelshots are off) and drawing 2d on top of nothing or cleared screen
-	// is ugly, specifically with Adreno and ImgTec GPUs
-	if( screen_redraw || !cls.changelevel || !cls.changedemo )
-		V_PostRender();
+	V_PostRender();
 }
 
 /*

@@ -887,6 +887,7 @@ typedef struct rt_state_s
 	qboolean    curIsRasterized;
 	qboolean    curIsBeam;
 	uint32_t    curBeamID;
+	vec4_t      curBeamColor;
 	int         curStudioBodyPart;
 	int         curStudioSubmodel;
 	int         curStudioMesh;
@@ -923,7 +924,7 @@ extern rt_perf_t rt_perf;
 	void RT_ParseStaticLightEntities( void );
 void RT_UploadAllLights( void );
 void RT_TryAddParticleLight( const cl_entity_t* e );
-void RT_TryAddBeamLight( vec3_t pos, uint8_t r, uint8_t g, uint8_t b );
+void RT_TryAddBeamCapsule( const vec3_t start, const vec3_t end, float width, float segBrightness, uint32_t segIdx );
 void RT_BindLightmapTexture( int texnum );
 void RT_ResetChapterLogo( void );
 void RT_TryFindTramLights( void );

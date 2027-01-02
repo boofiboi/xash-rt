@@ -63,7 +63,7 @@ def build(bld):
 			os.path.join(rtgl1_sdk, 'Build', 'x64-Release-NonAVX', 'Release'),
 		])
 		if bld.env.DEST_OS == 'win32':
-			extra_libs.extend(['RayTracedGL1', 'opengl32', 'user32', 'gdi32'])
+			extra_libs.extend(['RayTracedGL1', 'opengl32', 'user32', 'gdi32', 'advapi32'])
 		else:
 			extra_libs.extend(['RayTracedGL1', 'dl', 'pthread'])
 		extra_defines.extend(['XASH_RAYTRACING=1', 'XASH_GL_STATIC=1'])

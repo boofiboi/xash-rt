@@ -1534,6 +1534,72 @@ static void PrintMessage( const char *pMessage, RgMessageSeverityFlags severity,
 R_Init
 ===============
 */
+#if XASH_RAYTRACING && XASH_WIN32
+static qboolean RT_HasEnabledFpsMonitorLayerInKey( HKEY root )
+{
+	HKEY hKey;
+	DWORD index = 0;
+
+	if( RegOpenKeyExW( root, L"SOFTWARE\\Khronos\\Vulkan\\ImplicitLayers", 0, KEY_READ | KEY_WOW64_64KEY, &hKey ) != ERROR_SUCCESS )
+		return false;
+
+	for( ;; index++ )
+	{
+		wchar_t name[1024];
+		DWORD nameLen = ARRAYSIZE( name );
+		DWORD type = 0;
+		DWORD data = 0;
+		DWORD dataSize = sizeof( data );
+		LONG status = RegEnumValueW( hKey, index, name, &nameLen, NULL, &type, (LPBYTE)&data, &dataSize );
+		if( status == ERROR_NO_MORE_ITEMS )
+			break;
+		if( status != ERROR_SUCCESS )
+			continue;
+		if( type != REG_DWORD || dataSize != sizeof( DWORD ) || data != 0 )
+			continue;
+
+		const wchar_t *slash = wcsrchr( name, L'\\' );
+		const wchar_t *fslash = wcsrchr( name, L'/' );
+		const wchar_t *base = name;
+		if( slash && slash >= base )
+			base = slash + 1;
+		if( fslash && fslash >= base )
+			base = fslash + 1;
+
+		if( _wcsicmp( base, L"fpsmonvk64.json" ) == 0 && GetFileAttributesW( name ) != INVALID_FILE_ATTRIBUTES )
+		{
+			RegCloseKey( hKey );
+			return true;
+		}
+	}
+
+	RegCloseKey( hKey );
+	return false;
+}
+
+static void RT_DisableFpsMonitorLayer( void )
+{
+	char existing[16];
+	DWORD len = GetEnvironmentVariableA( "DISABLE_LAYER", existing, sizeof( existing ));
+	if( len == 1 && existing[0] == '1' )
+		return;
+
+	if( RT_HasEnabledFpsMonitorLayerInKey( HKEY_LOCAL_MACHINE ) ||
+	    RT_HasEnabledFpsMonitorLayerInKey( HKEY_CURRENT_USER ))
+	{
+		SetEnvironmentVariableA( "DISABLE_LAYER", "1" );
+		MessageBoxA(
+			gpGlobals->rtglHwnd,
+			"FPS Monitor Vulkan layer detected - It has been disabled for the duration of this session.\n"
+			"FPS Monitor's Vulkan layer is unsupported and breaks a lot of Vulkan features that NRD (nVidia Real-Time Denoisers) and DLSS depend on.\n"
+			"xash-rt is not the only thing it breaks, RDR2 and a host of other games is affected.\n"
+			"Note: the FPS Monitor overlay itself may still appear if it hooks DXGI instead of Vulkan.",
+			"Xash RT",
+			MB_OK | MB_ICONWARNING );
+	}
+}
+#endif
+
 qboolean R_Init( void )
 {
 	if( glw_state.initialized )
@@ -1560,6 +1626,8 @@ qboolean R_Init( void )
 #if XASH_RAYTRACING
 	{
 #if XASH_WIN32
+		RT_DisableFpsMonitorLayer();
+
 		RgWin32SurfaceCreateInfo win32Info = {
 			.hinstance = GetModuleHandle( NULL ),
 			.hwnd      = gpGlobals->rtglHwnd,
@@ -1692,6 +1760,7 @@ qboolean R_Init( void )
 				.curIsRasterized        = false,
 				.curIsBeam              = false,
 				.curBeamID              = 0,
+				.curBeamColor           = { 0, 0, 0, 0 },
 				.curStudioBodyPart = -1,
 				.curStudioSubmodel = -1,
 				.curStudioMesh     = -1,

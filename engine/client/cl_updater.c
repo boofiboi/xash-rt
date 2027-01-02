@@ -10,6 +10,8 @@
 #include <psa/crypto.h>
 
 #define RT_UPDATE_API_URL "https://api.github.com/repos/boofiboi/xash-rt/releases/latest"
+#define RT_UPDATE_RELEASES_URL "https://github.com/boofiboi/xash-rt/releases/latest"
+#define RT_UPDATE_URL_PREFIX "https://github.com/boofiboi/xash-rt/"
 
 #ifndef XASH_RT_VERSION
 #define XASH_RT_VERSION "0.0.0"
@@ -36,9 +38,11 @@ typedef struct
 
 static CVAR_DEFINE_AUTO( rt_update_check, "1", FCVAR_ARCHIVE | FCVAR_PRIVILEGED, "check for stable updates on launch" );
 static CVAR_DEFINE_AUTO( rt_update_skip, "", FCVAR_ARCHIVE | FCVAR_PRIVILEGED, "skip notification for this release tag" );
+static CVAR_DEFINE_AUTO( rt_update_last_version, "", FCVAR_ARCHIVE | FCVAR_PRIVILEGED, "last launched build release tag" );
 static CVAR_DEFINE_AUTO( rt_update_state, "0", FCVAR_READ_ONLY, "current updater state" );
 static CVAR_DEFINE_AUTO( rt_update_progress, "0", FCVAR_READ_ONLY, "current update download progress" );
 static CVAR_DEFINE_AUTO( rt_update_version, "", FCVAR_READ_ONLY, "latest available release tag" );
+static CVAR_DEFINE_AUTO( rt_update_url, RT_UPDATE_RELEASES_URL, FCVAR_READ_ONLY, "release notes url" );
 static CVAR_DEFINE_AUTO( rt_update_current, XASH_RT_VERSION, FCVAR_READ_ONLY, "current build release tag" );
 static CVAR_DEFINE_AUTO( rt_update_message, "", FCVAR_READ_ONLY, "current updater status message" );
 
@@ -46,12 +50,14 @@ static struct
 {
 	qboolean inited;
 	qboolean auto_checked;
+	qboolean checked_notes;
 	qboolean manual_check;
 	qboolean checking;
 	qboolean fetching_sha;
 	qboolean pending_verify;
 	void *dl_handle;
 	char latest_tag[64];
+	char release_url[512];
 	char asset_url[1024];
 	char sha_url[1024];
 	char expected_sha256[65];
@@ -60,6 +66,7 @@ static struct
 	char exe_path[MAX_SYSPATH];
 	char part_path[MAX_SYSPATH];
 	char zip_path[MAX_SYSPATH];
+	char notes_path[MAX_SYSPATH];
 } g_upd;
 
 static void CL_UpdaterSetState( int state, const char *msg )
@@ -412,9 +419,18 @@ static void CL_UpdaterOnCheckResponse( const char *url, qboolean success, const 
 	json[size] = '\0';
 
 	json_tag[0] = '\0';
-	CL_UpdaterFindJsonString( json, NULL, "tag_name", json_tag, sizeof( json_tag ));
+	g_upd.release_url[0] = '\0';
+	{
+		const char *assets_pos = Q_strstr( json, "\"assets\"" );
+		CL_UpdaterFindJsonString( json, NULL, "tag_name", json_tag, sizeof( json_tag ));
+		CL_UpdaterFindJsonString( json, assets_pos, "html_url", g_upd.release_url, sizeof( g_upd.release_url ));
+	}
 	CL_UpdaterParseReleaseAssets( json );
 	Mem_Free( json );
+
+	if( Q_strnicmp( g_upd.release_url, RT_UPDATE_URL_PREFIX, Q_strlen( RT_UPDATE_URL_PREFIX )))
+		Q_strncpy( g_upd.release_url, RT_UPDATE_RELEASES_URL, sizeof( g_upd.release_url ));
+	Cvar_FullSet( "rt_update_url", g_upd.release_url, FCVAR_READ_ONLY );
 
 	if( !json_tag[0] || !CL_UpdaterParseSemver( json_tag, &new_ver ))
 	{
@@ -613,6 +629,16 @@ static void CL_UpdaterLaunchHelper( void )
 
 	MoveFileExA( g_upd.part_path, g_upd.zip_path, MOVEFILE_REPLACE_EXISTING );
 
+	{
+		FILE *nfp = fopen( g_upd.notes_path, "wb" );
+		if( nfp )
+		{
+			const char *url = g_upd.release_url[0] ? g_upd.release_url : RT_UPDATE_RELEASES_URL;
+			fputs( url, nfp );
+			fclose( nfp );
+		}
+	}
+
 	orig_cmd = GetCommandLineA();
 	if( orig_cmd )
 	{
@@ -721,6 +747,7 @@ static void CL_UpdaterResolvePaths( void )
 	Q_strncpy( g_upd.hl_root, bin_dir, sizeof( g_upd.hl_root ));
 	Q_snprintf( g_upd.part_path, sizeof( g_upd.part_path ), "%s\\rt_update.zip.part", g_upd.hl_root );
 	Q_snprintf( g_upd.zip_path, sizeof( g_upd.zip_path ), "%s\\rt_update.zip", g_upd.hl_root );
+	Q_snprintf( g_upd.notes_path, sizeof( g_upd.notes_path ), "%s\\rt_updated_notes.txt", g_upd.hl_root );
 }
 
 void CL_UpdaterInit( void )
@@ -733,9 +760,11 @@ void CL_UpdaterInit( void )
 
 	Cvar_RegisterVariable( &rt_update_check );
 	Cvar_RegisterVariable( &rt_update_skip );
+	Cvar_RegisterVariable( &rt_update_last_version );
 	Cvar_RegisterVariable( &rt_update_state );
 	Cvar_RegisterVariable( &rt_update_progress );
 	Cvar_RegisterVariable( &rt_update_version );
+	Cvar_RegisterVariable( &rt_update_url );
 	Cvar_RegisterVariable( &rt_update_current );
 	Cvar_RegisterVariable( &rt_update_message );
 
@@ -766,6 +795,63 @@ void CL_UpdaterFrame( void )
 
 		CL_UpdaterLaunchHelper();
 		return;
+	}
+
+	if( !g_upd.checked_notes && host.realtime > 1.5 )
+	{
+		FILE *nfp;
+		g_upd.checked_notes = true;
+
+		nfp = fopen( g_upd.notes_path, "rb" );
+		if( nfp )
+		{
+			char url[512];
+			size_t n = fread( url, 1, sizeof( url ) - 1, nfp );
+			fclose( nfp );
+			DeleteFileA( g_upd.notes_path );
+			url[n] = '\0';
+			while( n > 0 && ( url[n - 1] == '\r' || url[n - 1] == '\n' || url[n - 1] == ' ' ))
+				url[--n] = '\0';
+
+			if( Q_strnicmp( url, RT_UPDATE_URL_PREFIX, Q_strlen( RT_UPDATE_URL_PREFIX )))
+				Q_strncpy( url, RT_UPDATE_RELEASES_URL, sizeof( url ));
+
+			Cvar_FullSet( "rt_update_url", url, FCVAR_READ_ONLY );
+			Cvar_DirectSet( &rt_update_last_version, XASH_RT_VERSION );
+			Host_WriteConfig();
+			g_upd.auto_checked = true;
+			Cbuf_AddText( "menu_updatenotesdialog\n" );
+			return;
+		}
+
+		if( !rt_update_last_version.string[0] )
+		{
+			Cvar_DirectSet( &rt_update_last_version, XASH_RT_VERSION );
+			Host_WriteConfig();
+		}
+		else
+		{
+			rt_semver_t prev_ver, cur_ver;
+			if( CL_UpdaterParseSemver( rt_update_last_version.string, &prev_ver ) &&
+				CL_UpdaterParseSemver( XASH_RT_VERSION, &cur_ver ) &&
+				CL_UpdaterCompareSemver( &cur_ver, &prev_ver ) > 0 )
+			{
+				const char *url = RT_UPDATE_RELEASES_URL;
+				if( !Q_strstr( XASH_RT_VERSION, "-g" ))
+					url = va( "https://github.com/boofiboi/xash-rt/releases/tag/%s", XASH_RT_VERSION );
+				Cvar_FullSet( "rt_update_url", url, FCVAR_READ_ONLY );
+				Cvar_DirectSet( &rt_update_last_version, XASH_RT_VERSION );
+				Host_WriteConfig();
+				g_upd.auto_checked = true;
+				Cbuf_AddText( "menu_updatenotesdialog\n" );
+				return;
+			}
+			else if( Q_strcmp( rt_update_last_version.string, XASH_RT_VERSION ))
+			{
+				Cvar_DirectSet( &rt_update_last_version, XASH_RT_VERSION );
+				Host_WriteConfig();
+			}
+		}
 	}
 
 	if( !g_upd.auto_checked && rt_update_check.value != 0 && host.realtime > 1.5 )

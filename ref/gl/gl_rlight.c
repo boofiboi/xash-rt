@@ -560,23 +560,54 @@ void RT_TryAddParticleLight( const cl_entity_t* e )
     }
 }
 
-static rt_particlelight_t rt_beamlights[ 64 ];
-static uint32_t           rt_beamlights_count = 0;
-
-void RT_TryAddBeamLight( vec3_t pos, uint8_t r, uint8_t g, uint8_t b )
+typedef struct rt_beamcapsule_t
 {
-    if( rt_beamlights_count >= RT_ARRAYSIZE( rt_beamlights ) )
+    RgFloat3D         start;
+    RgFloat3D         end;
+    float             radius;
+    float             brightness;
+    RgColor4DPacked32 color;
+    uint64_t          uniqueID;
+    const char*       textureName;
+} rt_beamcapsule_t;
+
+static rt_beamcapsule_t rt_beamcapsules[ 512 ];
+static uint32_t         rt_beamcapsules_count = 0;
+
+void RT_TryAddBeamCapsule( const vec3_t start, const vec3_t end, float width, float segBrightness, uint32_t segIdx )
+{
+    if( rt_beamcapsules_count >= RT_ARRAYSIZE( rt_beamcapsules ) )
     {
         return;
     }
 
-    rt_particlelight_t* dst = &rt_beamlights[ rt_beamlights_count ];
+    if( RT_CVAR_TO_FLOAT( rt_light_b ) <= 0.0f || segBrightness <= 0.0f )
     {
-        VectorCopy( pos, dst->position.data );
-        dst->color     = rgUtilPackColorByte4D( r, g, b, 255 );
-        dst->id        = rt_beamlights_count;
+        return;
     }
-    rt_beamlights_count++;
+
+    float alpha = bound( 0.0f, rt_state.curBeamColor[ 3 ], 1.0f ) * segBrightness;
+    if( alpha <= 0.0f )
+    {
+        return;
+    }
+
+    float r = powf( bound( 0.0f, rt_state.curBeamColor[ 0 ], 1.0f ), 2.2f );
+    float g = powf( bound( 0.0f, rt_state.curBeamColor[ 1 ], 1.0f ), 2.2f );
+    float b = powf( bound( 0.0f, rt_state.curBeamColor[ 2 ], 1.0f ), 2.2f );
+    if( r + g + b <= 1e-5f )
+    {
+        return;
+    }
+
+    rt_beamcapsule_t* dst = &rt_beamcapsules[ rt_beamcapsules_count++ ];
+    VectorCopy( start, dst->start.data );
+    VectorCopy( end, dst->end.data );
+    dst->radius      = Q_max( width * 0.35f, METRIC_TO_QUAKEUNIT( RT_CVAR_TO_FLOAT( rt_light_radius ) ) );
+    dst->brightness  = alpha;
+    dst->color       = rgUtilPackColorFloat4D( r, g, b, 1.0f );
+    dst->uniqueID    = ( 1ULL << 48 ) | ( ( uint64_t )rt_state.curBeamID << 8 ) | ( uint64_t )( segIdx & 0xFFu );
+    dst->textureName = rt_state.curTexture2DName;
 }
 
 
@@ -885,25 +916,29 @@ void RT_UploadAllLights( void )
         RG_CHECK( r );
     }
 
-	for( uint32_t i = 0; i < rt_beamlights_count; i++ )
+    for( uint32_t i = 0; i < rt_beamcapsules_count; i++ )
     {
-        rt_particlelight_t* src = &rt_beamlights[ i ];
-        assert( src->id < 64 );
+        const rt_beamcapsule_t* src = &rt_beamcapsules[ i ];
+        vec3_t d;
+        VectorSubtract( src->end.data, src->start.data, d );
+        float lenMeters = QUAKEUNIT_TO_METRIC( VectorLength( d ) );
 
-        RgSphericalLightUploadInfo info = {
-            .uniqueID     = RT_IDBASE_BEAMLIGHT + src->id,
+        RgCapsuleLightUploadInfo info = {
+            .uniqueID     = src->uniqueID,
             .isExportable = false,
             .color        = src->color,
-            .intensity    = RT_CVAR_TO_FLOAT( rt_light_b ),
-            .position     = src->position,
-            .radius       = METRIC_TO_QUAKEUNIT( RT_CVAR_TO_FLOAT( rt_light_radius ) ),
+            .intensity    = 0.2f * RT_CVAR_TO_FLOAT( rt_light_b ) * src->brightness * Q_max( lenMeters, 0.25f ),
+            .start        = src->start,
+            .end          = src->end,
+            .radius       = src->radius,
+            .pTextureName = src->textureName,
         };
 
-        RgResult r = rgUploadSphericalLight( rg_instance, &info );
+        RgResult r = rgUploadCapsuleLight( rg_instance, &info );
         RG_CHECK( r );
     }
 
-	rt_particlelights_count = 0;
-    rt_beamlights_count     = 0;
+    rt_particlelights_count = 0;
+    rt_beamcapsules_count   = 0;
 }
 #endif // XASH_RAYTRACING

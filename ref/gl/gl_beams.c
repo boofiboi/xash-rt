@@ -184,37 +184,6 @@ static void R_DrawSegs( vec3_t source, vec3_t delta, float width, float scale, f
 	length *= 0.01f;
 	float vStep = length * div;	// Texture length texels per space pixel
 
-#if XASH_RAYTRACING
-    if( FBitSet( flags, FBEAM_SINENOISE ) && scale != 0.0f && length > 0.1f )
-    {
-        freq *= 5;
-
-        {
-            vec3_t endpos;
-            VectorMA( source, 0.9f, delta, endpos );
-
-            RT_TryAddBeamLight( endpos, 0, 0, 255 );
-        }
-
-        {
-            float lightfraction = fmodf( freq * speed * 0.005f, 1.0f );
-
-            vec3_t lightpos;
-            VectorMA( source, lightfraction, delta, lightpos );
-
-            float lightfactor = scale;
-
-            float s, c;
-            SinCos( lightfraction * M_PI_F * length + freq, &s, &c );
-
-            VectorMA( lightpos, ( lightfactor * s ), RI.vup, lightpos );
-            VectorMA( lightpos, ( lightfactor * c ), RI.vright, lightpos );
-
-            RT_TryAddBeamLight( lightpos, 5, 0, 40 );
-        }
-    }
-#endif
-
 	// Scroll speed 3.5 -- initial texture position, scrolls 3.5/sec (1.0 is entire texture)
 	float vLast = fmod( freq * speed, 1 );
 
@@ -360,6 +329,21 @@ static void R_DrawSegs( vec3_t source, vec3_t delta, float width, float scale, f
 		vLast += vStep; // Advance texture scroll (v axis only)
 		noiseIndex += noiseStep;
 	}
+
+#if XASH_RAYTRACING
+	if( length > 0.0f )
+	{
+		vec3_t endPos;
+		VectorAdd( source, delta, endPos );
+		float segBrightness = 1.0f;
+		if( FBitSet( flags, FBEAM_SHADEIN ) && FBitSet( flags, FBEAM_SHADEOUT ) )
+			segBrightness = 0.5f;
+		else if( FBitSet( flags, FBEAM_SHADEIN ) || FBitSet( flags, FBEAM_SHADEOUT ) )
+			segBrightness = 0.5f;
+
+		RT_TryAddBeamCapsule( source, endPos, width, segBrightness, 0u );
+	}
+#endif
 }
 
 /*
@@ -1051,15 +1035,20 @@ static void R_BeamDraw( BEAM *pbeam, float frametime )
 			pbeam->brightness = CL_FxBlend( pStart ) / 255.0f;
 	}
 
+	float beamAlpha = pbeam->brightness;
 	if( FBitSet( pbeam->flags, FBEAM_FADEIN ))
-		TriColor4f( pbeam->r, pbeam->g, pbeam->b, pbeam->t * pbeam->brightness );
+		beamAlpha = pbeam->t * pbeam->brightness;
 	else if( FBitSet( pbeam->flags, FBEAM_FADEOUT ))
-		TriColor4f( pbeam->r, pbeam->g, pbeam->b, ( 1.0f - pbeam->t ) * pbeam->brightness );
-	else TriColor4f( pbeam->r, pbeam->g, pbeam->b, pbeam->brightness );
+		beamAlpha = ( 1.0f - pbeam->t ) * pbeam->brightness;
+	TriColor4f( pbeam->r, pbeam->g, pbeam->b, beamAlpha );
 
 #if XASH_RAYTRACING
 	rt_state.curIsRasterized = true;
 	rt_state.curIsBeam = true;
+	rt_state.curBeamColor[0] = pbeam->r;
+	rt_state.curBeamColor[1] = pbeam->g;
+	rt_state.curBeamColor[2] = pbeam->b;
+	rt_state.curBeamColor[3] = beamAlpha;
 	if( RI.currentbeam && RI.currentbeam->index > 0 )
 	{
 		rt_state.curBeamID = (uint32_t)RI.currentbeam->index;
@@ -1114,6 +1103,10 @@ static void R_BeamDraw( BEAM *pbeam, float frametime )
 	rt_state.curIsRasterized = false;
 	rt_state.curIsBeam = false;
 	rt_state.curBeamID = 0;
+	rt_state.curBeamColor[0] = 0.0f;
+	rt_state.curBeamColor[1] = 0.0f;
+	rt_state.curBeamColor[2] = 0.0f;
+	rt_state.curBeamColor[3] = 0.0f;
 #endif
 
 	GL_Cull( GL_FRONT );
